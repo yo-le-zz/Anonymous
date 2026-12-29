@@ -3,6 +3,11 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [3.0.1] — 2026-12-29
+
+### Corrigé
+- RPM serveur : installation bloquée par la dépendance `group(anonymous)`.
+
 ## [3.0.0] — 2026-12-29
 
 **Incompatible avec les versions 2.x** (protocole 3).
