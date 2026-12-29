@@ -9,6 +9,7 @@ from pathlib import Path
 
 import requests
 
+from anonymous.client import net
 from anonymous.client import incoming, session, state, ui
 from anonymous.client.config import Config
 from anonymous.client.crypto import encrypt_message
@@ -58,7 +59,7 @@ def handle_upload(path_str: str) -> None:
                 body = frame_chunks(chunk_generator)
 
                 response = requests.post(
-                    f"{base_url}/files",
+                    f"{base_url}/files", proxies=net.proxies(f"{base_url}/files"),
                     data=body,
                     headers={**session.http_headers(), "Content-Type": "application/octet-stream"},
                     timeout=None,
@@ -197,7 +198,7 @@ def handle_download(file_id: str | None = None) -> None:
     def worker():
         try:
             response = requests.get(
-                f"{base_url}/files/{file_id}",
+                f"{base_url}/files/{file_id}", proxies=net.proxies(f"{base_url}/files/{file_id}"),
                 headers=session.http_headers(),
                 stream=True,
                 timeout=None,

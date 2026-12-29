@@ -74,7 +74,7 @@ COMMAND_HELP = [
     ("/disconnect", "", "se déconnecter"),
     ("/server", "", "état de connexion"),
     ("/join", "<salon> [mot_de_passe]", "rejoindre/créer un salon simple"),
-    ("/room", "new|join|use|leave|list|password|exchange ...", "gérer les salons (avancé)"),
+    ("/room", "new|join|use|leave|list|password|invite|import|exchange ...", "gérer les salons (avancé)"),
     ("/upload", "<chemin>", "envoyer un fichier chiffré"),
     ("/download", "[id]", "télécharger un fichier (dernier par défaut)"),
     ("/react", "[numéro|emoji] [id]", "réagir (dernier message par défaut)"),

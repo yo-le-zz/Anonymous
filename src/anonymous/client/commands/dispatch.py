@@ -20,6 +20,7 @@ def handle_command(command: str) -> bool:
         ui.show_system_message("/server                   afficher l'état de connexion")
         ui.show_system_message("/join salon [mot_de_passe]  rejoindre/créer un salon simple")
         ui.show_system_message("/room new|join|use|list|password    salons avancés (E2EE garantie)")
+        ui.show_system_message("/room invite|import                  inviter par QR code")
         ui.show_system_message("/room exchange start|respond|finish   échange post-quantique")
         ui.show_system_message("/upload chemin            envoyer un fichier chiffré")
         ui.show_system_message("/download [id]            télécharger un fichier (dernier par défaut)")

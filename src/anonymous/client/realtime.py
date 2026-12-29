@@ -8,6 +8,7 @@ import time
 
 import websockets
 
+from anonymous.client import net
 from anonymous.client import incoming, session, state, ui
 from anonymous.client.config import Config
 from anonymous.client.protocol import build_ws_url
@@ -33,7 +34,7 @@ async def websocket_listener_async(my_generation: int):
 
         try:
             connector = websockets.connect(
-                url, additional_headers=headers, ping_interval=20, ping_timeout=20, max_size=256 * 1024
+                url, additional_headers=headers, proxy=net.proxy_for(url) or True, ping_interval=20, ping_timeout=20, max_size=256 * 1024
             )
 
             async with connector as websocket:

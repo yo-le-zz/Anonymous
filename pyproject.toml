@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "anonymous"
-version = "2.0.0"
+version = "2.1.0"
 description = "Chat de groupe chiffré de bout en bout, post-quantique, sans compte"
 readme = "README.md"
 authors = [{ name = "yolezz" }]
@@ -13,7 +13,9 @@ dependencies = [
     "argon2-cffi>=25.1",
     "fastapi>=0.140",
     "pydantic>=2.13",
-    "requests>=2.34",
+    "requests[socks]>=2.34",
+    "python-socks[asyncio]>=2.7",
+    "segno>=1.6",
     "uvicorn>=0.54",
     "websockets>=16",
     "windows-curses>=2.4; sys_platform == 'win32'",
@@ -29,6 +31,7 @@ dev = [
     "maturin>=1.9,<2",
     "nuitka[onefile]>=4",
     "pytest>=9",
+    "zxing-cpp>=2.3",
     "ruff>=0.16",
 ]
 

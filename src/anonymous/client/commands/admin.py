@@ -7,6 +7,7 @@ import time
 
 import requests
 
+from anonymous.client import net
 from anonymous.client import session, state, ui
 from anonymous.client.config import Config
 from anonymous.client.crypto import b64e, room_access_token
@@ -35,7 +36,7 @@ def _admin_request(base_url: str, endpoint: str, extra_fields: dict, action: str
     }
 
     response = requests.post(
-        f"{base_url}/{endpoint}",
+        f"{base_url}/{endpoint}", proxies=net.proxies(f"{base_url}/{endpoint}"),
         json=body,
         headers=session.http_headers(),
         timeout=Config["network"]["connect_timeout_seconds"],

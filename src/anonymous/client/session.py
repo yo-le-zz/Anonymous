@@ -6,6 +6,7 @@ import threading
 
 import requests
 
+from anonymous.client import net
 from anonymous.client import realtime, state, ui
 from anonymous.client.config import Config
 from anonymous.client.crypto import (
@@ -106,7 +107,7 @@ def establish_session(base_url: str) -> None:
     identity = SigningIdentity()
 
     response = requests.post(
-        f"{base_url}/session",
+        f"{base_url}/session", proxies=net.proxies(f"{base_url}/session"),
         json={"public_key": b64e(identity.public_key_bytes())},
         headers=http_headers(),
         timeout=Config["network"]["connect_timeout_seconds"],
@@ -151,7 +152,7 @@ def post_signed_envelope(base_url: str, envelope: Envelope):
     body = _build_signed_body(envelope)
 
     response = requests.post(
-        f"{base_url}/messages",
+        f"{base_url}/messages", proxies=net.proxies(f"{base_url}/messages"),
         json=body,
         headers=http_headers(),
         timeout=Config["network"]["connect_timeout_seconds"],
@@ -162,7 +163,7 @@ def post_signed_envelope(base_url: str, envelope: Envelope):
         establish_session(base_url)
         body = _build_signed_body(envelope)
         response = requests.post(
-            f"{base_url}/messages",
+            f"{base_url}/messages", proxies=net.proxies(f"{base_url}/messages"),
             json=body,
             headers=http_headers(),
             timeout=Config["network"]["connect_timeout_seconds"],
@@ -174,7 +175,7 @@ def post_signed_envelope(base_url: str, envelope: Envelope):
 
 def do_login(base_url: str, password: str) -> str:
     response = requests.post(
-        f"{base_url}/auth/login",
+        f"{base_url}/auth/login", proxies=net.proxies(f"{base_url}/auth/login"),
         json={"password": password},
         timeout=Config["network"]["connect_timeout_seconds"],
     )

@@ -16,6 +16,8 @@ DEFAULT_CONFIG = {
         "theme": "default",
     },
     "network": {
+        "use_tor": False,  # True : tout le trafic passe par Tor
+        "tor_proxy": "socks5h://127.0.0.1:9050",
         "connect_timeout_seconds": 5,
         "reconnect_backoff_seconds": 2,
         "reconnect_backoff_max_seconds": 30,

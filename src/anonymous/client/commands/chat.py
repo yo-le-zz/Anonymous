@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import requests
 
+from anonymous.client import net
 from anonymous.client import incoming, session, state, ui
 from anonymous.client.config import Config
 from anonymous.client.crypto import encrypt_message
@@ -48,7 +49,7 @@ def fetch_history(limit: int = 50) -> None:
 
     try:
         response = requests.get(
-            f"{base_url}/messages",
+            f"{base_url}/messages", proxies=net.proxies(f"{base_url}/messages"),
             params={
                 "limit": limit,
                 "room": room_name or "general",

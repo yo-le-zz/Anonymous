@@ -8,7 +8,7 @@ Invoke-Checked { uv sync --group dev --no-editable --reinstall-package anonymous
 
 Invoke-Checked {
     uv run --no-sync python -m nuitka --onefile --assume-yes-for-downloads `
-        --include-module=anonymous._core --include-module=websockets.asyncio.client `
+        --include-module=anonymous._core --include-module=websockets.asyncio.client --include-package=segno --include-module=socks --include-package=python_socks `
         --nofollow-import-to=anonymous.server --output-dir=dist --output-filename=anonymous.exe scripts/entry_client.py
 }
 Invoke-Checked {

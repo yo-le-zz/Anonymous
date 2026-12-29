@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import requests
 
+from anonymous.client.commands import invite
+from anonymous.client import net
 from anonymous.client import session, state, ui
 from anonymous.client.commands import chat
 from anonymous.client.config import Config
@@ -44,7 +46,7 @@ def handle_join(args: list[str]) -> None:
 
     try:
         response = requests.get(
-            f"{base_url}/rooms", headers=session.http_headers(),
+            f"{base_url}/rooms", proxies=net.proxies(f"{base_url}/rooms"), headers=session.http_headers(),
             timeout=Config["network"]["connect_timeout_seconds"],
         )
         response.raise_for_status()
@@ -85,7 +87,7 @@ def handle_join(args: list[str]) -> None:
     if existing is None:
         try:
             requests.post(
-                f"{base_url}/rooms", json={"name": name, "password": token},
+                f"{base_url}/rooms", proxies=net.proxies(f"{base_url}/rooms"), json={"name": name, "password": token},
                 headers=session.http_headers(), timeout=Config["network"]["connect_timeout_seconds"],
             )
         except requests.RequestException:
@@ -191,7 +193,7 @@ def handle_room(args: list[str]) -> None:
 
         try:
             response = requests.get(
-                f"{base_url}/rooms",
+                f"{base_url}/rooms", proxies=net.proxies(f"{base_url}/rooms"),
                 headers=session.http_headers(),
                 timeout=Config["network"]["connect_timeout_seconds"],
             )
@@ -219,6 +221,14 @@ def handle_room(args: list[str]) -> None:
             )
         except requests.RequestException as error:
             ui.show_system_message(f"Impossible de récupérer la liste des salons du serveur : {error}")
+        return
+
+    if sub == "invite":
+        invite.handle_room_invite(args[1:])
+        return
+
+    if sub == "import":
+        invite.handle_room_import(args[1:])
         return
 
     if sub == "exchange":

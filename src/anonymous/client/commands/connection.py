@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from anonymous.client import net
 from anonymous.client import realtime, session, state, ui
 from anonymous.client.commands import chat
 from anonymous.client.config import Config
@@ -29,7 +30,7 @@ def handle_connect(args: list[str]) -> None:
         ui.show_system_message(str(error))
         return
 
-    if is_insecure(url) and urlsplit(url).hostname not in ("localhost", "127.0.0.1", "::1"):
+    if is_insecure(url) and not net.is_onion(url) and urlsplit(url).hostname not in ("localhost", "127.0.0.1", "::1"):
         ui.show_system_message(
             "⚠ Connexion en HTTP (non chiffré au niveau transport). "
             "Utilisez https:// derrière un reverse proxy sur un réseau non fiable."
@@ -39,7 +40,7 @@ def handle_connect(args: list[str]) -> None:
 
     try:
         info = requests.get(
-            f"{url}/server-info",
+            f"{url}/server-info", proxies=net.proxies(f"{url}/server-info"),
             timeout=Config["network"]["connect_timeout_seconds"],
         )
 

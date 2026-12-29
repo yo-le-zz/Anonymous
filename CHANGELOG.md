@@ -3,6 +3,15 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [2.1.0] — 2026-12-29
+
+Compatible avec la 2.0.0 (même protocole).
+
+### Ajouté
+- Paquets `.rpm` pour Fedora.
+- Invitations par QR code : `/room invite` et `/room import`.
+- Tor : adresses `.onion` via SOCKS5, option `use_tor`.
+
 ## [2.0.0] — 2026-12-29
 
 **Incompatible avec la v1** (protocole 2, invitations et messages v1 refusés).

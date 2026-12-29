@@ -73,7 +73,7 @@ build_binary() {
 
 echo "[2/4] Compilation du client (Nuitka)..."
 build_binary scripts/entry_client.py anonymous \
-    --include-module=websockets.asyncio.client --nofollow-import-to=anonymous.server
+    --include-module=websockets.asyncio.client --include-package=segno --include-module=socks --include-package=python_socks --nofollow-import-to=anonymous.server
 echo "[3/4] Compilation du serveur (Nuitka)..."
 build_binary scripts/entry_server.py anonymous-server \
     --include-package=uvicorn --include-package=websockets --nofollow-import-to=anonymous.client
@@ -197,6 +197,12 @@ chmod 0755 "$SERVER_ROOT/DEBIAN/postinst" "$SERVER_ROOT/DEBIAN/prerm" "$SERVER_R
 dpkg-deb --root-owner-group --build "$SERVER_ROOT" "$DIST_DIR/anonymous-server_${VERSION}_${ARCH}.deb"
 
 rm -rf "$PKG_DIR"
+
+if command -v rpmbuild >/dev/null 2>&1; then
+    ./scripts/build-rpm.sh
+else
+    echo "rpmbuild introuvable : paquets .rpm non construits."
+fi
 
 echo
 echo "========================================"
