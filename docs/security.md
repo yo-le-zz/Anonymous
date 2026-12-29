@@ -1,0 +1,43 @@
+# Audit de sécurité — v2.0.0
+
+Tous les points ci-dessous sont corrigés et, sauf mention, couverts par les tests.
+
+## CRITIQUE
+| Problème (v1) | Correction |
+|---|---|
+| Le nom de fichier choisi par un pair pouvait désigner un chemin arbitraire au téléchargement | `text.safe_filename` |
+
+## ÉLEVÉ
+| Problème (v1) | Correction |
+|---|---|
+| `GET /messages/{id}` ignorait le mot de passe du salon | accès vérifié |
+| Première session venue = administrateur, sans mot de passe | administration désactivée sans hash |
+| Mot de passe de salon dans l'URL (journaux des proxys) | en-tête HTTP |
+| Mot de passe de salon connu du serveur et stocké en clair chez le client | jeton Argon2id dérivé |
+| Clé de salon dérivée par HKDF rapide | Argon2id |
+| Longueur de bloc non bornée (mémoire du client) | plafond par bloc et par fichier |
+| Essais illimités sur les mots de passe de salon | limiteur d'échecs, Argon2 borné |
+
+## MOYEN
+| Problème (v1) | Correction |
+|---|---|
+| Séquences de contrôle des pairs affichées dans le terminal | filtrées à l'affichage |
+| Messages et actions admin rejouables, salon non signé | nonces, horodatage, salon signé |
+| Corps de requête, sessions, cache de clés et historique non bornés | plafonds |
+| Lecture d'un salon inconnu = création | création à l'envoi seulement |
+| Quota contournable par envois simultanés | octets en cours comptés |
+| Fichier partiel laissé après un échec | écriture atomique |
+
+## Risques résiduels
+- Pas de confidentialité persistante ni d'authentification des auteurs entre membres.
+- `rooms.json` non chiffré au repos.
+- Un salon sans mot de passe n'est pas confidentiel vis-à-vis du serveur.
+- `/files` ne dépend que de l'accès au serveur : un abus peut remplir le quota
+  (limite de débit seulement). Activez `[auth]` sur un serveur exposé.
+- Le serveur et les proxys voient les métadonnées réseau.
+- Noyau cryptographique non audité par un tiers ; comportement Windows de
+  `VirtualLock` vérifié seulement par la CI, à exécuter.
+
+## Dépendances
+`pip-audit` et `cargo audit` : aucune vulnérabilité connue le 29/12/2026.
+Les deux tournent en CI.

@@ -61,7 +61,7 @@ additionnelle.
 ## Une fois HTTPS en place
 
 Le client convertit automatiquement `https://` en `wss://` pour le
-WebSocket (voir `client/src/protocol.py::build_ws_url`) : il suffit de
+WebSocket (voir `client/protocol.py::build_ws_url`) : il suffit de
 donner l'URL publique du domaine, jamais l'adresse interne
 `127.0.0.1:8000` :
 

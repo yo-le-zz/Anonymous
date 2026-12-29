@@ -3,7 +3,7 @@
 ## 1. Installation via le paquet `.deb`
 
 ```bash
-sudo apt install ./anonymous-server_1.0.7_amd64.deb
+sudo apt install ./anonymous-server_2.0.0_amd64.deb
 ```
 
 Ceci installe :
@@ -32,7 +32,7 @@ crash (`Restart=on-failure` dans l'unité systemd, voir §6).
 
 ## 3. Configuration (`/etc/anonymous/server.toml`)
 
-Toutes les valeurs sont validées au démarrage (`server/src/config.py`)
+Toutes les valeurs sont validées au démarrage (`server/config.py`)
 — une configuration invalide fait échouer le démarrage avec un message
 clair plutôt que de tourner dans un état incohérent.
 
@@ -134,7 +134,7 @@ cette politique de rétention automatique, jamais par un client
 
 ## 6. Détails du paquet `.deb` et du service systemd
 
-`server/systemd/anonymous-server.service` (extrait) :
+`packaging/systemd/anonymous-server.service` (extrait) :
 
 ```ini
 [Service]
@@ -258,7 +258,7 @@ docker compose up -d
 ou manuellement :
 
 ```bash
-docker build -f server/Dockerfile -t anonymous-server .
+docker build -f packaging/docker/Dockerfile -t anonymous-server .
 docker run -p 8000:8000 -v anonymous-data:/data anonymous-server
 ```
 
@@ -281,3 +281,10 @@ Une image est publiée sur `ghcr.io` à chaque tag de version (voir
   `storage_bytes`), jamais de liste d'identifiants individuels.
 - `GET /policy` — politique de modération publique, pour un filtrage
   indicatif côté client (voir docs/crypto.md §11-12).
+
+## 14. Passer de la v1 à la v2
+
+Clients et serveur doivent être mis à jour ensemble. Les messages v1 restent en
+base mais sont illisibles (supprimez `chat.db` pour repartir à neuf). Les salons
+protégés créés en v1 refusent les clients v2 : réinitialisez leur mot de passe
+avec `/admin room-password`, ce qui exige `[admin] password_hash`.

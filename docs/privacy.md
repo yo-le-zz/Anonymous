@@ -54,8 +54,8 @@ travers Tor), mais Anonymous seul ne fait pas ce travail.
 | Contenu en clair des messages               | Jamais          | —                      | —            |
 | Clé de chiffrement des messages (epoch)     | Jamais          | —                      | —            |
 | Secret de salon                             | Jamais          | —                      | —            |
-| Clé privée Ed25519 de session                | Jamais          | —                      | —            |
-| Clé **publique** Ed25519 de session          | Oui (nécessaire)| RAM uniquement         | Jusqu'à expiration de session ou redémarrage |
+| Clé privée Ed25519 + ML-DSA-65 de session                | Jamais          | —                      | —            |
+| Clé **publique** Ed25519 + ML-DSA-65 de session          | Oui (nécessaire)| RAM uniquement         | Jusqu'à expiration de session ou redémarrage |
 | `session_id`                                | Oui             | RAM uniquement         | Idem |
 | `anonymous_number`                           | Généré par le serveur | SQLite (avec le message) | Permanent (suit la rétention des messages) — voir §3 |
 | Ciphertext + métadonnées d'enveloppe          | Oui             | SQLite                | Selon la politique de rétention configurée |
@@ -107,7 +107,7 @@ seule ou combinée aux autres, de reconstruire une identité réelle :
 Colonnes qui **n'existent pas et ne doivent jamais être ajoutées** :
 `owner`, `owner_token_hash`, `client_token`, `user_id`, `client_id`,
 `ip`, `username`, `session_id`, `public_key`. Un test automatisé
-(`tests/test_server/test_server.py::test_privacy_schema_has_no_identity_columns`)
+(`tests/server/test_server.py::test_privacy_schema_has_no_identity_columns`)
 vérifie ceci à chaque exécution de la suite de tests.
 
 ### Table `files`
@@ -123,11 +123,11 @@ CREATE TABLE files (
 Le nom de fichier réel, son type MIME, et son contenu ne sont
 JAMAIS connus du serveur : ils sont chiffrés côté client dans les
 métadonnées du message qui référence ce `file_id` (voir
-`client/src/protocol.py::FileMetadataPayload`).
+`src/anonymous/client/protocol.py::FileMetadataPayload`).
 
 ## 4. Sessions éphémères : pourquoi RAM et pas SQLite
 
-Voir `server/src/session.py` et `docs/crypto.md` §9. Le choix de ne
+Voir `src/anonymous/server/session.py` et `docs/crypto.md` §9. Le choix de ne
 JAMAIS persister le registre de sessions (ni sur disque, ni dans
 SQLite) est délibéré :
 
@@ -142,7 +142,7 @@ SQLite) est délibéré :
 
 ## 5. Rate limiting et adresses IP : l'exception assumée
 
-`server/src/ratelimit.py` utilise l'adresse IP de la connexion TCP
+`src/anonymous/server/ratelimit.py` utilise l'adresse IP de la connexion TCP
 comme clé d'un compteur en mémoire, pour limiter les abus (spam de
 messages, d'uploads, de créations de session) sans exiger de compte.
 C'est la seule utilisation de l'IP dans tout le projet, et elle est

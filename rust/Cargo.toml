@@ -1,0 +1,32 @@
+[package]
+name = "anonymous-core"
+version = "2.0.0"
+edition = "2021"
+authors = ["yolezz"]
+description = "Noyau cryptographique post-quantique d'Anonymous"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+argon2 = "0.6"
+aws-lc-rs = "1.20"
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+zeroize = "1.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Memory"] }
+
+[features]
+extension-module = ["pyo3/extension-module"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+overflow-checks = true

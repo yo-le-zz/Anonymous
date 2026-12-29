@@ -3,6 +3,32 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [2.0.0] — 2026-12-29
+
+**Incompatible avec la v1** (protocole 2, invitations et messages v1 refusés).
+
+### Ajouté
+- Cryptographie hybride post-quantique : ML-KEM-768 et ML-DSA-65.
+- Noyau Rust : clés verrouillées et effacées en mémoire, core dumps désactivés.
+- Jeton d'accès de salon dérivé, anti-rejeu, middleware de sécurité.
+- Tests de sécurité, exemples, `docs/security.md`, audits en CI.
+
+### Modifié
+- Code réorganisé dans `src/anonymous/` (`common`, `client`, `server`).
+- Salons dérivés par Argon2id ; échange de clés par fichiers.
+- L'administration exige un mot de passe.
+- Docker multi-étapes, service systemd durci, workflows, dépendances mises à jour.
+
+### Corrigé
+- `anonymous-server stats` configure la base avant de la lire.
+
+### Sécurité
+- Voir `docs/security.md` : chemin de fichier choisi par un pair, lecture d'un
+  salon protégé par identifiant, administrateur sans mot de passe, et autres.
+
+### Supprimé
+- `build-windows-cross.sh` (Wine) : Windows se construit nativement.
+
 ## [1.0.7] — 2026-10-09
 
 ### Ajouté (suite — retours d'usage réel sur 1.0.7)

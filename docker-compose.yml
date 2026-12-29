@@ -10,10 +10,20 @@ services:
   anonymous-server:
     build:
       context: .
-      dockerfile: server/Dockerfile
+      dockerfile: packaging/docker/Dockerfile
     image: anonymous-server:latest
     container_name: anonymous-server
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 768m
+    ulimits:
+      core: 0
     ports:
       - "8000:8000"
     volumes:

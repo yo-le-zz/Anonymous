@@ -1,0 +1,7 @@
+.git
+.venv
+dist
+rust/target
+**/__pycache__
+**/*.so
+*.db*

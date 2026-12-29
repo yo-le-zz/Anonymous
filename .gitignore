@@ -26,7 +26,7 @@ dist/pkg/
 *.db-wal
 *.db-shm
 server.toml
-!etc/anonymous/server.toml
+!packaging/server.toml
 files/
 
 # Client : secrets locaux (ne devraient jamais être dans le dépôt)
@@ -43,3 +43,15 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Rust
+rust/target/
+*.so
+*.pyd
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+echange-*.txt
