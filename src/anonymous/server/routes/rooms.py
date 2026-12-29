@@ -54,7 +54,7 @@ def create_room(data: RoomCreateRequest, request: Request):
         raise HTTPException(status_code=403, detail="nombre maximal de salons atteint.")
 
     password_hash = auth.hash_password(data.password) if data.password else None
-    row = database.create_room(data.name, password_hash)
+    row = database.create_room(data.name, password_hash, data.ttl_seconds)
 
     if row is None:
         raise HTTPException(status_code=409, detail="ce salon existe déjà.")

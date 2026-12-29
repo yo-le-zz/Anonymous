@@ -288,3 +288,13 @@ Clients et serveur doivent être mis à jour ensemble. Les messages v1 restent e
 base mais sont illisibles (supprimez `chat.db` pour repartir à neuf). Les salons
 protégés créés en v1 refusent les clients v2 : réinitialisez leur mot de passe
 avec `/admin room-password`, ce qui exige `[admin] password_hash`.
+
+## 15. Durée de vie et envois reprenables (3.0)
+
+La durée se fixe à la création (`/join salon [mot_de_passe] ttl=12h`) ou par un
+administrateur (`/room ttl <salon> <durée|0>`). Elle vaut pour les nouveaux
+messages. Envois : `POST /uploads`, puis `PUT /uploads/{id}?offset=N` par
+morceaux de 4 Mio au plus ; `GET` donne l'offset atteint.
+
+Mise à jour 2.x → 3.0 : clients et serveur ensemble. La base est migrée
+automatiquement, mais les anciens messages ne sont plus lisibles.

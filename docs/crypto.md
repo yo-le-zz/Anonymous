@@ -1,4 +1,4 @@
-# Protocole cryptographique v2
+# Protocole cryptographique v3
 
 Toutes les primitives viennent d'AWS-LC (`aws-lc-rs`) et de la crate `argon2`,
 exposées par le noyau Rust `rust/`. Aucune primitive maison.
@@ -19,7 +19,7 @@ post-quantique. Aucun système ne peut être garanti « incassable ».
 ## 2. Encodage
 
 Les octets signés ou authentifiés sont une suite de champs préfixés par leur
-longueur (`common/wire.py`), précédés d'une étiquette `anonymous/v2/...`.
+longueur (`common/wire.py`), précédés d'une étiquette `anonymous/v3/...`.
 
 ## 3. Salons
 
@@ -59,8 +59,14 @@ les métadonnées chiffrées, détecte la troncature.
 
 Chaque `/connect` crée une identité de signature en mémoire. La signature couvre
 le salon et l'enveloppe ; le serveur refuse un nonce déjà vu dans la session.
-Les destinataires ne revérifient pas les signatures : tout membre d'un salon
-possède la clé et le serveur est seul garant des numéros affichés.
+
+**Vérification entre membres.** Le serveur relaie la clé publique et la signature
+de l'auteur ; chaque destinataire les vérifie et rejette le message sinon.
+L'empreinte de la clé est placée dans les données authentifiées du chiffrement :
+un serveur qui ne connaît pas la clé du salon ne peut pas re-signer le message.
+`/verify <numéro>` affiche cette empreinte, à comparer par un autre canal. Le
+client signale un numéro qui change de clé. Le numéro affiché reste attribué par
+le serveur ; l'identité vérifiable est l'empreinte.
 
 ## 7. Administration sans identité
 
@@ -87,4 +93,5 @@ pas chiffrés au repos.
 
 ## 10. Compatibilité
 
-Aucune avec la v1 : protocole, invitations `anon1` et messages v1 sont refusés.
+Le protocole 3 ne lit ni ne parle les protocoles 1 et 2. Les invitations `anon2`
+restent valables.

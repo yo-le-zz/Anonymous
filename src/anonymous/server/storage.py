@@ -96,6 +96,29 @@ class FileStorage:
 
         return file_id, written
 
+    # -------------------- envois reprenables --------------------
+
+    def partial_path(self, upload_id: str) -> Path:
+        path = self._path_for(upload_id)  # valide l'identifiant
+        folder = path.parent / "partial"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        return folder / path.name
+
+    def partial_size(self, upload_id: str) -> int:
+        path = self.partial_path(upload_id)
+        return path.stat().st_size if path.exists() else 0
+
+    def append(self, upload_id: str, data: bytes) -> int:
+        fd = os.open(self.partial_path(upload_id), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "ab") as handle:
+            handle.write(data)
+        return self.partial_size(upload_id)
+
+    def finish(self, upload_id: str) -> str:
+        file_id = secrets.token_urlsafe(24)
+        os.replace(self.partial_path(upload_id), self._path_for(file_id))
+        return file_id
+
     def open_for_read(self, file_id: str):
         path = self._path_for(file_id)
 

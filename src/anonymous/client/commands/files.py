@@ -10,9 +10,8 @@ from pathlib import Path
 import requests
 
 from anonymous.client import net
-from anonymous.client import incoming, session, state, ui
+from anonymous.client import incoming, session, state, ui, uploads
 from anonymous.client.config import Config
-from anonymous.client.crypto import encrypt_message
 from anonymous.client.framing import frame_chunks, unframe_stream
 from anonymous.client.media import decrypt_file_chunks, encrypt_file_chunks, save_stream_to_path
 from anonymous.client.protocol import FileMetadataPayload
@@ -24,78 +23,104 @@ from anonymous.client.text import safe_filename
 
 def handle_upload(path_str: str) -> None:
     with state.state_lock:
-        active_keyring = state.keyring
+        keyring = state.keyring
         base_url = state.server_url
+        room_name = state.current_room_name
 
-    if base_url is None:
-        ui.show_system_message("Aucun serveur connecté.")
-        return
-
-    if active_keyring is None:
-        ui.show_system_message("Aucun salon actif.")
+    if base_url is None or keyring is None:
+        ui.show_system_message("Connectez-vous et rejoignez un salon d'abord.")
         return
 
     path = Path(path_str).expanduser()
-
-    if not path.is_file():
-        ui.show_system_message(f"Fichier introuvable : {path}")
+    if not path.is_file() or path.stat().st_size == 0:
+        ui.show_system_message(f"Fichier introuvable ou vide : {path}")
         return
 
-    if path.stat().st_size == 0:
-        ui.show_system_message("Impossible d'envoyer un fichier vide.")
+    if uploads.load_pending():
+        ui.show_system_message("Un envoi est en attente : /upload resume ou /upload abandon.")
+        return
+
+    try:
+        epoch = keyring.current_epoch()
+        size = chunk_count = 0
+        with open(path, "rb") as source, open(uploads.spool_path(), "wb") as spool:
+            file_nonce, _, chunks = encrypt_file_chunks(source, keyring, epoch)
+            for block in frame_chunks(chunks):
+                spool.write(block)
+            size = source.tell()
+        chunk_count = max(1, ceil(size / (1024 * 1024)))
+    except (OSError, ValueError) as error:
+        uploads.clear_pending()
+        ui.show_system_message(f"Erreur d'upload : {error}")
+        return
+
+    mime_type, _ = mimetypes.guess_type(path.name)
+    job = {
+        "server": base_url,
+        "room": room_name,
+        "upload_id": None,
+        "meta": {
+            "filename": path.name,
+            "mime_type": mime_type or "application/octet-stream",
+            "size_bytes": size,
+            "chunk_count": chunk_count,
+            "file_nonce": file_nonce.hex(),
+            "epoch": epoch,
+        },
+    }
+    uploads.save_pending(job)
+    _start_transfer(job)
+
+
+def handle_resume() -> None:
+    job = uploads.load_pending()
+    if job is None:
+        ui.show_system_message("Aucun envoi à reprendre.")
+        return
+    with state.state_lock:
+        same = (state.server_url, state.current_room_name) == (job["server"], job["room"])
+    if not same:
+        ui.show_system_message(f"Reprise : connectez-vous à {job['server']}, salon '{job['room']}'.")
+        return
+    _start_transfer(job)
+
+
+def handle_abandon() -> None:
+    if _transfer_running.locked():
+        ui.show_system_message("Envoi en cours : attendez son échec ou sa fin.")
+        return
+    uploads.clear_pending()
+    ui.show_system_message("Envoi en attente supprimé.")
+
+
+_transfer_running = threading.Lock()
+
+
+def _start_transfer(job: dict) -> None:
+    if not _transfer_running.acquire(blocking=False):
+        ui.show_system_message("Un envoi est déjà en cours.")
         return
 
     def worker():
         try:
-            size = path.stat().st_size
-            chunk_count = max(1, ceil(size / (1024 * 1024)))
-            epoch = active_keyring.current_epoch()
-
-            with open(path, "rb") as handle:
-                file_nonce, _, chunk_generator = encrypt_file_chunks(
-                    handle, active_keyring, epoch
-                )
-
-                body = frame_chunks(chunk_generator)
-
-                response = requests.post(
-                    f"{base_url}/files", proxies=net.proxies(f"{base_url}/files"),
-                    data=body,
-                    headers={**session.http_headers(), "Content-Type": "application/octet-stream"},
-                    timeout=None,
-                )
-                response.raise_for_status()
-                file_id = response.json()["file_id"]
-
-            mime_type, _ = mimetypes.guess_type(path.name)
-
-            meta = FileMetadataPayload(
-                file_id=file_id,
-                filename=path.name,
-                mime_type=mime_type or "application/octet-stream",
-                size_bytes=size,
-                chunk_count=chunk_count,
-                file_nonce=file_nonce.hex(),
-            )
-
-            envelope = encrypt_message(
-                active_keyring, meta.encode(), envelope_type="file"
-            )
-
-            response = session.post_signed_envelope(base_url, envelope)
-
-            try:
-                ui.add_local_message(incoming.prepare_incoming(response.json()))
-            except Exception:
-                pass
-
-            ui.show_system_message(f"Fichier envoyé : {path.name}")
-
+            file_id = uploads.transfer(job)
+            with state.state_lock:
+                same = (state.server_url, state.current_room_name) == (job["server"], job["room"])
+            if not same:
+                ui.show_system_message("Salon changé : revenez-y puis /upload resume.")
+                return
+            meta = FileMetadataPayload(file_id=file_id, **job["meta"])
+            response = session.send_payload(job["server"], meta.encode(), "file")
+            uploads.clear_pending()
+            ui.add_local_message(incoming.prepare_incoming(response.json()))
+            ui.show_system_message(f"Fichier envoyé : {meta.filename}")
         except requests.HTTPError as error:
             detail = error.response.text if error.response is not None else str(error)
-            ui.show_system_message(f"Upload refusé : {detail}")
+            ui.show_system_message(f"Upload refusé : {detail} (/upload resume ou abandon)")
         except Exception as error:
-            ui.show_system_message(f"Erreur d'upload : {error}")
+            ui.show_system_message(f"Envoi interrompu : {error} — /upload resume")
+        finally:
+            _transfer_running.release()
 
     threading.Thread(target=worker, daemon=True).start()
 

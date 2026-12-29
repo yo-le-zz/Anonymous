@@ -7,7 +7,7 @@ import requests
 from anonymous.client import net
 from anonymous.client import incoming, session, state, ui
 from anonymous.client.config import Config
-from anonymous.client.crypto import encrypt_message
+from anonymous.client.crypto import key_fingerprint
 from anonymous.client.protocol import ReactionPayload, TextPayload
 
 
@@ -24,9 +24,7 @@ def send_text_message(text: str) -> None:
         ui.show_system_message("Aucun salon actif. /room new ou /room join.")
         return
 
-    envelope = encrypt_message(active_keyring, TextPayload(body=text).encode())
-
-    response = session.post_signed_envelope(base_url, envelope)
+    response = session.send_payload(base_url, TextPayload(body=text).encode())
 
     # Affichage immédiat : on n'attend pas la diffusion WebSocket pour
     # montrer son propre message (celle-ci reste le mécanisme normal
@@ -170,10 +168,9 @@ def handle_react(args: list[str]) -> None:
         return
 
     payload = ReactionPayload(emoji=emoji, target_id=target_id)
-    envelope = encrypt_message(active_keyring, payload.encode(), envelope_type="reaction")
 
     try:
-        response = session.post_signed_envelope(base_url, envelope)
+        response = session.send_payload(base_url, payload.encode(), "reaction")
         ui.add_local_message(incoming.prepare_incoming(response.json()))
     except requests.HTTPError as error:
         detail = error.response.text if error.response is not None else str(error)
@@ -214,11 +211,30 @@ def handle_reply(args: list[str]) -> None:
 
     text = " ".join(text_args)
     payload = TextPayload(body=text, reply_to=target_id)
-    envelope = encrypt_message(active_keyring, payload.encode())
 
     try:
-        response = session.post_signed_envelope(base_url, envelope)
+        response = session.send_payload(base_url, payload.encode())
         ui.add_local_message(incoming.prepare_incoming(response.json()))
     except requests.HTTPError as error:
         detail = error.response.text if error.response is not None else str(error)
         ui.show_system_message(f"Réponse refusée : {detail}")
+
+
+def handle_verify(args: list[str]) -> None:
+    """Empreinte de la clé d'un auteur, à comparer par un autre canal."""
+    if not args:
+        with state.state_lock:
+            identity = state.signing_identity
+        if identity is None:
+            ui.show_system_message("Aucune session active.")
+            return
+        ui.show_system_message(f"Votre empreinte : {key_fingerprint(identity.public_key_bytes())}")
+        return
+
+    reference = args[0].lstrip("#")
+    with state.messages_lock:
+        entry = next((m for m in state.messages if str(m.get("room_seq")) == reference), None)
+    if entry is None or not entry.get("sender"):
+        ui.show_system_message("Message introuvable : /verify <numéro>")
+        return
+    ui.show_system_message(f"{entry['display_name']} : {entry['sender']}")

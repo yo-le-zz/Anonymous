@@ -110,3 +110,19 @@ def handle_admin(args: list[str]) -> None:
         return
 
     ui.show_system_message(f"Sous-commande /admin inconnue : {sub}")
+
+
+def set_room_ttl(room: str, ttl: int | None) -> None:
+    with state.state_lock:
+        base_url = state.server_url
+    if base_url is None:
+        ui.show_system_message("Aucun serveur connecté.")
+        return
+    try:
+        _admin_request(
+            base_url, "/admin/rooms/ttl", {"room": room, "ttl_seconds": ttl}, "room-ttl", room, str(ttl or 0)
+        )
+    except Exception as error:
+        ui.show_system_message(f"Refusé (/admin claim d'abord) : {error}")
+        return
+    ui.show_system_message(f"Durée de vie de '{room}' mise à jour (nouveaux messages).")

@@ -36,6 +36,8 @@ class SecurityMiddleware:
         limit = Config["messages"]["max_size"] + _JSON_OVERHEAD
         if scope["path"] == "/files":
             limit = Config["files"]["max_file_size"]
+        elif scope["path"].startswith("/uploads/"):
+            limit = 4 * 1024 * 1024
         received = 0
 
         async def secured_send(message):

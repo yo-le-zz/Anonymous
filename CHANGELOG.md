@@ -3,6 +3,18 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [3.0.0] — 2026-12-29
+
+**Incompatible avec les versions 2.x** (protocole 3).
+
+### Ajouté
+- Signatures vérifiées entre membres, `/verify`.
+- Durée de vie des messages par salon.
+- Envois reprenables : `/upload resume` et `abandon`.
+
+### Corrigé
+- Un fichier envoyé pendant une rotation de clé pouvait être indéchiffrable.
+
 ## [2.1.0] — 2026-12-29
 
 Compatible avec la 2.0.0 (même protocole).

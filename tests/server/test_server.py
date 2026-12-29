@@ -9,6 +9,8 @@ client (client/src a aussi un config.py, protocol.py, storage.py...).
 from __future__ import annotations
 
 import os
+
+import pytest
 import tempfile
 import time
 import json
@@ -154,7 +156,7 @@ class SignedClient:
 
 def make_envelope(text: str = "hello") -> dict:
     return {
-        "protocol_version": 2,
+        "protocol_version": 3,
         "type": "msg",
         "algorithm": "AES-256-GCM",
         "key_id": "abc.0",
@@ -180,6 +182,7 @@ def test_create_and_fetch_message():
         assert set(body.keys()) == {
             "id", "protocol_version", "type", "algorithm", "key_id", "nonce",
             "ciphertext", "created_at", "anonymous_number", "room", "room_seq",
+            "sender_key", "signature", "signed_room", "expires_at",
         }
         assert body["anonymous_number"] == sender.anonymous_number
         assert body["room_seq"] == 1
@@ -1265,3 +1268,34 @@ def test_config_wizard_every_field_maps_to_a_real_config_key():
         assert field.key in config_module.DEFAULTS[field.section], (
             f"clé inconnue : {field.section}.{field.key}"
         )
+
+
+def test_room_messages_expire():
+    with TestClient(app) as client:
+        assert client.post("/rooms", json={"name": "ephemere", "ttl_seconds": 60}).status_code == 200
+        body = SignedClient(client).post_message({**make_envelope("ttl-message"), "room": "ephemere"}).json()
+        assert body["expires_at"] == pytest.approx(time.time() + 60, abs=5)
+        with database.transaction() as connection:
+            connection.execute("UPDATE messages SET expires_at = 1 WHERE id = ?", (body["id"],))
+        assert client.get("/messages", params={"room": "ephemere"}).json()["messages"] == []
+        assert client.get(f"/messages/{body['id']}").status_code == 404
+        assert database.delete_expired_messages() >= 1
+
+
+def test_resumable_upload():
+    data = os.urandom(300)
+    with TestClient(app) as client:
+        state.upload_limiter._events.clear()
+        created = client.post("/uploads", json={"size": len(data)})
+        assert created.status_code == 200, created.text
+        upload = created.json()["upload_id"]
+        url = f"/uploads/{upload}"
+        assert client.put(f"{url}?offset=0", content=data[:100]).json()["offset"] == 100
+        # Reprise à un mauvais offset : rien n'est écrit, le bon est renvoyé.
+        assert client.put(f"{url}?offset=0", content=data[:100]).json()["offset"] == 100
+        assert client.get(url).json() == {"offset": 100, "file_id": None}
+        assert client.put(f"{url}?offset=100", content=data[100:] + b"x").status_code == 413
+        file_id = client.put(f"{url}?offset=100", content=data[100:]).json()["file_id"]
+        assert client.get(url).json()["file_id"] == file_id
+        assert client.get(f"/files/{file_id}").content == data
+        assert client.get("/uploads/inconnu").status_code == 404

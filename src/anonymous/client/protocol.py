@@ -106,6 +106,7 @@ class FileMetadataPayload:
     size_bytes: int = 0
     chunk_count: int = 0
     file_nonce: str = ""  # base64, sert de sel de dérivation de clé
+    epoch: int | None = None  # epoch de la clé du fichier
 
     def encode(self) -> bytes:
         return json.dumps(dataclasses.asdict(self)).encode("utf-8")
@@ -121,6 +122,7 @@ class FileMetadataPayload:
                 size_bytes=int(parsed["size_bytes"]),
                 chunk_count=int(parsed["chunk_count"]),
                 file_nonce=str(parsed["file_nonce"]),
+                epoch=None if parsed.get("epoch") is None else int(parsed["epoch"]),
             )
         except (TypeError, ValueError) as error:
             raise KeyError("métadonnées de fichier invalides") from error

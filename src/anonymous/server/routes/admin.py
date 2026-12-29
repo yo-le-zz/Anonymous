@@ -15,6 +15,7 @@ from anonymous.server.protocol import (
     AdminReloadRequest,
     AdminRequest,
     AdminRoomPasswordRequest,
+    AdminRoomTtlRequest,
     b64d,
     is_valid_room_name,
 )
@@ -118,3 +119,12 @@ def admin_set_room_password(data: AdminRoomPasswordRequest, request: Request):
         raise HTTPException(status_code=404, detail="salon introuvable.")
 
     return {"room": data.room, "has_password": bool(password_hash)}
+
+
+@router.post("/admin/rooms/ttl")
+def admin_set_room_ttl(data: AdminRoomTtlRequest, request: Request):
+    access._require_auth(request.headers.get("authorization"))
+    _verify_admin_action(data)
+    if not database.set_room_ttl(data.room, data.ttl_seconds):
+        raise HTTPException(status_code=404, detail="salon inconnu.")
+    return {"room": data.room, "ttl_seconds": data.ttl_seconds}

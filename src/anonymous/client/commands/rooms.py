@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import requests
 
-from anonymous.client.commands import invite
+from anonymous.client.commands import admin, invite
 from anonymous.client import net
 from anonymous.client import session, state, ui
 from anonymous.client.commands import chat
@@ -40,6 +40,14 @@ def handle_join(args: list[str]) -> None:
     if base_url is None:
         ui.show_system_message("Aucun serveur connecté. /connect d'abord.")
         return
+
+    ttl = None
+    if len(args) > 1 and args[-1].startswith("ttl="):
+        ttl = parse_duration(args[-1][4:])
+        if ttl is None:
+            ui.show_system_message("Durée invalide : ttl=30m, ttl=12h, ttl=7j (1 min à 365 j).")
+            return
+        args = args[:-1]
 
     name = args[0]
     password = " ".join(args[1:]) if len(args) > 1 else None
@@ -87,13 +95,24 @@ def handle_join(args: list[str]) -> None:
     if existing is None:
         try:
             requests.post(
-                f"{base_url}/rooms", proxies=net.proxies(f"{base_url}/rooms"), json={"name": name, "password": token},
+                f"{base_url}/rooms", proxies=net.proxies(f"{base_url}/rooms"), json={"name": name, "password": token, "ttl_seconds": ttl},
                 headers=session.http_headers(), timeout=Config["network"]["connect_timeout_seconds"],
             )
         except requests.RequestException:
             pass  # le salon sera de toute façon auto-créé au premier message si autorisé
 
+    elif ttl:
+        ui.show_system_message("Salon existant : sa durée de vie ne change pas (/room ttl, admin).")
+
     chat.fetch_history()
+
+
+def parse_duration(text: str) -> int | None:
+    units = {"s": 1, "m": 60, "h": 3600, "j": 86400}
+    if len(text) < 2 or text[-1] not in units or not text[:-1].isdigit():
+        return None
+    seconds = int(text[:-1]) * units[text[-1]]
+    return seconds if 60 <= seconds <= 365 * 86400 else None
 
 
 def handle_room(args: list[str]) -> None:
@@ -221,6 +240,14 @@ def handle_room(args: list[str]) -> None:
             )
         except requests.RequestException as error:
             ui.show_system_message(f"Impossible de récupérer la liste des salons du serveur : {error}")
+        return
+
+    if sub == "ttl":
+        duration = None if len(args) < 3 or args[2] == "0" else parse_duration(args[2])
+        if len(args) < 3 or (args[2] != "0" and duration is None):
+            ui.show_system_message("Utilisation : /room ttl <salon> <durée|0>")
+            return
+        admin.set_room_ttl(args[1], duration)
         return
 
     if sub == "invite":

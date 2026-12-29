@@ -87,6 +87,7 @@ class SessionRequest(BaseModel):
 
 class RoomCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=64)
+    ttl_seconds: int | None = Field(default=None, ge=60, le=31_536_000)
     password: str | None = Field(default=None, max_length=1024)
 
 
@@ -128,3 +129,15 @@ class AdminRoomPasswordRequest(AdminRequest):
 
     def canonical_bytes(self) -> bytes:
         return self.signing_bytes("room-password", self.room, self.password or "")
+
+
+class AdminRoomTtlRequest(AdminRequest):
+    room: str = Field(min_length=1, max_length=64)
+    ttl_seconds: int | None = Field(default=None, ge=60, le=31_536_000)
+
+    def canonical_bytes(self) -> bytes:
+        return self.signing_bytes("room-ttl", self.room, str(self.ttl_seconds or 0))
+
+
+class UploadCreateRequest(BaseModel):
+    size: int = Field(gt=0)

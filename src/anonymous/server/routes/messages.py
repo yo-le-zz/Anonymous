@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from anonymous.server import access, database, moderation, state
 from anonymous.server.config import Config
-from anonymous.server.protocol import SignedEnvelopeIn, b64d
+from anonymous.server.protocol import SignedEnvelopeIn, b64d, b64e
 from anonymous.server.routes.realtime import broadcast
 
 router = APIRouter()
@@ -36,6 +36,10 @@ def public_envelope(message: dict) -> dict:
         # avant cette colonne ne l'a pas forcément tant que la requête
         # ne la sélectionne pas explicitement (SELECT * la couvre ici).
         "room_seq": message.get("room_seq"),
+        "sender_key": message.get("sender_key"),
+        "signature": message.get("signature"),
+        "signed_room": message.get("signed_room"),
+        "expires_at": message.get("expires_at"),
     }
 
 
@@ -120,6 +124,9 @@ async def create_new_message(envelope: SignedEnvelopeIn, request: Request):
         ciphertext=envelope.ciphertext,
         anonymous_number=session_info.anonymous_number,
         room=room_name,
+        sender_key=b64e(session_info.public_key_bytes),
+        signature=b64e(signature_bytes),
+        signed_room=envelope.room,
     )
 
     public = public_envelope(message)

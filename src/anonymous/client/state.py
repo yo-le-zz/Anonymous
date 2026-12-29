@@ -43,6 +43,7 @@ is_admin: bool = False  # jamais annoncé au serveur ni visible des autres
 # l'autre étiquetterait à tort une personne différente. C'est un
 # simple confort d'affichage local, valable seulement pour la
 # connexion en cours.
+sender_keys: dict[int, str] = {}  # numéro -> empreinte de la première clé vue
 local_nicknames: dict[int, tuple[str, str]] = {}  # numéro -> (nom, couleur)
 NICKNAME_COLORS = ("cyan", "green", "yellow", "magenta", "white", "red")
 NICKNAME_COLOR_PAIRS = {"cyan": 1, "green": 2, "red": 3, "yellow": 4, "magenta": 5, "white": 6}
@@ -74,6 +75,7 @@ COMMAND_HELP = [
     ("/disconnect", "", "se déconnecter"),
     ("/server", "", "état de connexion"),
     ("/join", "<salon> [mot_de_passe]", "rejoindre/créer un salon simple"),
+    ("/verify", "[numéro]", "vérifier la clé d'un auteur"),
     ("/room", "new|join|use|leave|list|password|invite|import|exchange ...", "gérer les salons (avancé)"),
     ("/upload", "<chemin>", "envoyer un fichier chiffré"),
     ("/download", "[id]", "télécharger un fichier (dernier par défaut)"),

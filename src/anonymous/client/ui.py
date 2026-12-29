@@ -252,7 +252,8 @@ def draw_chat(window, input_text=""):
             reserved_bottom += len(suggestions)
 
         with state.messages_lock:
-            current_messages = list(state.messages)
+            now = time.time()
+            current_messages = [m for m in state.messages if not m.get("expires_at") or m["expires_at"] > now]
 
         message_height = max(1, height - 2 - reserved_bottom)
         visible = current_messages[-message_height:]

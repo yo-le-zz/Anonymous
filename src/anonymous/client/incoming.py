@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from anonymous.client import state
-from anonymous.client.crypto import DecryptionError, Envelope, decrypt_message
+from anonymous.client.crypto import DecryptionError, Envelope, decrypt_message, verify_sender
 from anonymous.client.crypto import parse_key_id as _parse_key_id_public
 from anonymous.client.protocol import FileMetadataPayload, ReactionPayload, TextPayload
 
@@ -47,6 +47,7 @@ def prepare_incoming(envelope_dict: dict) -> dict:
         "room_seq": envelope_dict.get("room_seq"),
         "created_at": envelope_dict.get("created_at", ""),
         "anonymous_number": envelope_dict.get("anonymous_number"),
+        "expires_at": envelope_dict.get("expires_at"),
     }
 
     with state.state_lock:
@@ -68,11 +69,22 @@ def prepare_incoming(envelope_dict: dict) -> dict:
         return entry
 
     try:
+        signed_room = str(envelope_dict.get("signed_room") or envelope_dict.get("room") or "")
+        sender = verify_sender(signed_room, envelope)
+        if sender is None:
+            entry["content"] = "[message rejeté : signature de l'auteur absente ou invalide]"
+            entry["unavailable"] = True
+            return entry
         plaintext = decrypt_message(active_keyring, envelope)
     except DecryptionError:
         entry["content"] = "[message chiffré indisponible]"
         entry["unavailable"] = True
         return entry
+
+    entry["sender"] = sender
+    number = entry["anonymous_number"]
+    if isinstance(number, int) and state.sender_keys.setdefault(number, sender) != sender:
+        entry["display_name"] += " ⚠ clé différente"
 
     if envelope.type == "msg":
         try:
@@ -116,7 +128,7 @@ def prepare_incoming(envelope_dict: dict) -> dict:
             # métadonnées : on la garde pour pouvoir re-dériver la même
             # clé de fichier au moment du téléchargement.
             _, epoch = _parse_key_id_public(envelope.key_id)
-            entry["file_epoch"] = epoch
+            entry["file_epoch"] = epoch if meta.epoch is None else meta.epoch
         except (json.JSONDecodeError, KeyError):
             entry["content"] = "[message chiffré indisponible]"
             entry["unavailable"] = True

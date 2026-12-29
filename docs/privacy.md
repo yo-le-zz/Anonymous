@@ -223,3 +223,14 @@ Si vous auditez un déploiement Anonymous, voici où regarder :
    (`$argon2id$...`), jamais un mot de passe en clair.
 5. Le code source de `session.py` — confirmer qu'aucune fonction n'y
    écrit sur disque ni ne journalise.
+
+## Ajouts de la version 3
+
+- Chaque message stocké porte la **clé publique éphémère** de son auteur et sa
+  signature. Les messages d'une même session sont donc reliés cryptographiquement
+  (ils l'étaient déjà par leur numéro), et la signature prouve l'auteur de session.
+  Elles disparaissent avec le message.
+- Table `uploads` : identifiant aléatoire, taille, date et identifiant du fichier,
+  sans lien avec une session. Purgée après une heure d'inactivité.
+- Côté client, un envoi interrompu garde le fichier chiffré et son nom (0600)
+  dans `uploads/` jusqu'à `/upload resume` ou `abandon`.

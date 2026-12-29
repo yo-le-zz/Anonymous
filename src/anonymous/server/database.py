@@ -191,6 +191,27 @@ def init_database() -> None:
                 ROOM_SEQ_TYPES,
             )
 
+        for table, column, kind in (
+            ("messages", "sender_key", "TEXT NOT NULL DEFAULT ''"),
+            ("messages", "signature", "TEXT NOT NULL DEFAULT ''"),
+            ("messages", "signed_room", "TEXT NOT NULL DEFAULT ''"),
+            ("messages", "expires_at", "REAL"),
+            ("rooms", "ttl_seconds", "INTEGER"),
+        ):
+            if column not in _existing_columns(connection, table):
+                connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS uploads (
+                upload_id TEXT PRIMARY KEY,
+                size_bytes INTEGER NOT NULL,
+                updated_at REAL NOT NULL,
+                file_id TEXT
+            )
+            """
+        )
+
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages (created_at)"
         )
@@ -215,6 +236,9 @@ def create_message(
     ciphertext: str,
     anonymous_number: int,
     room: str = "general",
+    sender_key: str = "",
+    signature: str = "",
+    signed_room: str = "",
 ) -> dict:
     import time
 
@@ -241,9 +265,10 @@ def create_message(
             INSERT INTO messages (
                 envelope_type, protocol_version, algorithm,
                 key_id, nonce, ciphertext, size_bytes, created_at,
-                anonymous_number, room, room_seq
+                anonymous_number, room, room_seq, sender_key, signature,
+                signed_room, expires_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 envelope_type,
@@ -257,6 +282,10 @@ def create_message(
                 anonymous_number,
                 room,
                 room_seq,
+                sender_key,
+                signature,
+                signed_room,
+                _expiry(connection, room),
             ),
         )
         message_id = cursor.lastrowid
@@ -264,10 +293,20 @@ def create_message(
     return get_message(message_id)
 
 
+def _expiry(connection: sqlite3.Connection, room: str) -> float | None:
+    import time
+
+    row = connection.execute("SELECT ttl_seconds FROM rooms WHERE name = ?", (room,)).fetchone()
+    return time.time() + row["ttl_seconds"] if row and row["ttl_seconds"] else None
+
+
+_ALIVE = "(expires_at IS NULL OR expires_at > unixepoch())"
+
+
 def get_message(message_id: int) -> dict | None:
     connection = _connection()
     row = connection.execute(
-        "SELECT * FROM messages WHERE id = ?", (message_id,)
+        f"SELECT * FROM messages WHERE id = ? AND {_ALIVE}", (message_id,)
     ).fetchone()
     return dict(row) if row else None
 
@@ -277,7 +316,7 @@ def get_messages(limit: int = 50, room: str | None = None) -> list[dict]:
 
     if room is not None:
         rows = connection.execute(
-            "SELECT * FROM messages WHERE room = ? ORDER BY id DESC LIMIT ?",
+            f"SELECT * FROM messages WHERE room = ? AND {_ALIVE} ORDER BY id DESC LIMIT ?",
             (room, limit),
         ).fetchall()
     else:
@@ -407,14 +446,14 @@ def total_storage_bytes() -> int:
 # chiffrement de bout en bout (qui reste toujours uniquement côté
 # client).
 
-def create_room(name: str, password_hash: str | None) -> dict | None:
+def create_room(name: str, password_hash: str | None, ttl_seconds: int | None = None) -> dict | None:
     import time
 
     try:
         with transaction() as connection:
             connection.execute(
-                "INSERT INTO rooms (name, password_hash, created_at) VALUES (?, ?, ?)",
-                (name, password_hash, time.time()),
+                "INSERT INTO rooms (name, password_hash, created_at, ttl_seconds) VALUES (?, ?, ?, ?)",
+                (name, password_hash, time.time(), ttl_seconds),
             )
     except sqlite3.IntegrityError:
         return None  # existe déjà
@@ -473,3 +512,54 @@ def set_room_password(name: str, password_hash: str | None) -> bool:
             "UPDATE rooms SET password_hash = ? WHERE name = ?", (password_hash, name)
         )
         return cursor.rowcount > 0
+
+
+# DURÉE DE VIE ET ENVOIS REPRENABLES
+
+
+def set_room_ttl(name: str, ttl_seconds: int | None) -> bool:
+    with transaction() as connection:
+        cursor = connection.execute("UPDATE rooms SET ttl_seconds = ? WHERE name = ?", (ttl_seconds, name))
+        return cursor.rowcount > 0
+
+
+def delete_expired_messages() -> int:
+    with transaction() as connection:
+        return connection.execute(f"DELETE FROM messages WHERE NOT {_ALIVE}").rowcount
+
+
+def create_upload(upload_id: str, size: int) -> None:
+    import time
+
+    with transaction() as connection:
+        connection.execute("INSERT INTO uploads VALUES (?, ?, ?, NULL)", (upload_id, size, time.time()))
+
+
+def get_upload(upload_id: str) -> dict | None:
+    row = _connection().execute("SELECT * FROM uploads WHERE upload_id = ?", (upload_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def touch_upload(upload_id: str, file_id: str | None = None) -> None:
+    import time
+
+    with transaction() as connection:
+        connection.execute(
+            "UPDATE uploads SET updated_at = ?, file_id = ? WHERE upload_id = ?",
+            (time.time(), file_id, upload_id),
+        )
+
+
+def pending_uploads() -> tuple[int, int]:
+    """Nombre et octets réservés par les envois inachevés."""
+    row = _connection().execute(
+        "SELECT COUNT(*), COALESCE(SUM(size_bytes), 0) FROM uploads WHERE file_id IS NULL"
+    ).fetchone()
+    return row[0], row[1]
+
+
+def pop_stale_uploads(cutoff: float) -> list[str]:
+    with transaction() as connection:
+        rows = connection.execute("SELECT upload_id FROM uploads WHERE updated_at < ?", (cutoff,)).fetchall()
+        connection.execute("DELETE FROM uploads WHERE updated_at < ?", (cutoff,))
+    return [row[0] for row in rows]

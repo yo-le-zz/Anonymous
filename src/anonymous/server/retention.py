@@ -107,6 +107,15 @@ def run_retention_once(retention: dict, messages_config: dict, file_storage: Fil
                 pass
             database.delete_file_record(file_id)
 
+    database.delete_expired_messages()
+
+    # Envois abandonnés : libérés après une heure d'inactivité.
+    for upload_id in database.pop_stale_uploads(time.time() - 3600):
+        try:
+            file_storage.partial_path(upload_id).unlink(missing_ok=True)
+        except (ValueError, OSError):
+            pass
+
     if retention["delete_oldest"]:
         total = database.count_messages()
         max_messages = messages_config["max_messages"]

@@ -10,13 +10,13 @@ from anonymous.client import net
 from anonymous.client import realtime, state, ui
 from anonymous.client.config import Config
 from anonymous.client.crypto import (
-    Envelope,
     EpochKeyring,
     Room,
     RotationPolicy,
     SigningIdentity,
     b64e,
     canonical_envelope_bytes,
+    encrypt_message,
 )
 from anonymous.common.wire import ROOM_PASSWORD_HEADER
 
@@ -124,50 +124,44 @@ def establish_session(base_url: str) -> None:
     ui.show_system_message(f"Identité de session : Anonymous #{state.own_anonymous_number:06d}")
 
 
-def _build_signed_body(envelope: Envelope) -> dict:
+def _build_signed_body(plaintext: bytes, envelope_type: str) -> dict:
+    """Chiffre puis signe avec l'identité de session courante."""
     with state.state_lock:
         sid = state.session_id
         identity = state.signing_identity
         room_name = state.current_room_name
+        keyring = state.keyring
 
-    if sid is None or identity is None:
-        raise RuntimeError("aucune session active — /connect d'abord.")
+    if sid is None or identity is None or keyring is None:
+        raise RuntimeError("aucune session ou salon actif — /connect puis /join.")
 
-    signature = identity.sign(canonical_envelope_bytes(room_name or "general", envelope))
-
+    room = room_name or "general"
+    envelope = encrypt_message(
+        keyring, plaintext, envelope_type=envelope_type, sender_key=identity.public_key_bytes()
+    )
     body = envelope.to_dict()
+    body.pop("sender_key")  # le serveur connaît déjà la clé de la session
     body["session_id"] = sid
-    body["signature"] = b64e(signature)
-    body["room"] = room_name or "general"
+    body["signature"] = b64e(identity.sign(canonical_envelope_bytes(room, envelope)))
+    body["room"] = room
     body["room_password"] = state.store.get_access_token(room_name) if room_name else None
     return body
 
 
-def post_signed_envelope(base_url: str, envelope: Envelope):
-    """POST /messages avec preuve de session, et renouvellement
-    automatique et transparent de la session si le serveur la
-    considère expirée/inconnue (401) — une seule tentative de reprise,
-    pour ne jamais boucler indéfiniment."""
-
-    body = _build_signed_body(envelope)
-
-    response = requests.post(
-        f"{base_url}/messages", proxies=net.proxies(f"{base_url}/messages"),
-        json=body,
-        headers=http_headers(),
-        timeout=Config["network"]["connect_timeout_seconds"],
-    )
-
-    if response.status_code == 401:
-        ui.show_system_message("Session expirée : renouvellement automatique...")
-        establish_session(base_url)
-        body = _build_signed_body(envelope)
+def send_payload(base_url: str, plaintext: bytes, envelope_type: str = "msg"):
+    """POST /messages, avec un seul renouvellement de session sur 401."""
+    for attempt in range(2):
         response = requests.post(
-            f"{base_url}/messages", proxies=net.proxies(f"{base_url}/messages"),
-            json=body,
+            f"{base_url}/messages",
+            proxies=net.proxies(f"{base_url}/messages"),
+            json=_build_signed_body(plaintext, envelope_type),
             headers=http_headers(),
             timeout=Config["network"]["connect_timeout_seconds"],
         )
+        if response.status_code != 401 or attempt:
+            break
+        ui.show_system_message("Session expirée : renouvellement automatique...")
+        establish_session(base_url)
 
     response.raise_for_status()
     return response

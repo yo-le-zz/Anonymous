@@ -1,4 +1,4 @@
-"""Protocole cryptographique v2 côté client (voir docs/crypto.md).
+"""Protocole cryptographique v3 côté client (voir docs/crypto.md).
 
 Les primitives et les clés vivent dans le module Rust `anonymous._core` ;
 ce fichier ne contient que la logique du protocole.
@@ -29,7 +29,7 @@ class DecryptionError(Exception):
 
 
 def _context(label: str, value: str) -> bytes:
-    return hashlib.sha384(wire.encode_fields(f"anonymous/v2/{label}", value)).digest()
+    return hashlib.sha384(wire.encode_fields(f"anonymous/v3/{label}", value)).digest()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -100,7 +100,7 @@ class EpochKeyring:
             raise DecryptionError("epoch hors limites.")
         key = self._cache.get(epoch)
         if key is None:
-            key = self.room.secret.derive(self.room.room_id, wire.encode_fields("anonymous/v2/epoch", epoch))
+            key = self.room.secret.derive(self.room.room_id, wire.encode_fields("anonymous/v3/epoch", epoch))
             self._cache[epoch] = key
             if len(self._cache) > _MAX_CACHED_EPOCHS:
                 self._cache.popitem(last=False)
@@ -130,6 +130,8 @@ class Envelope:
     key_id: str
     nonce: str
     ciphertext: str
+    sender_key: str = ""  # clé publique de signature de l'auteur
+    signature: str = ""
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -139,7 +141,8 @@ class Envelope:
         texts = {name: data[name] for name in ("type", "algorithm", "key_id", "nonce", "ciphertext")}
         if not all(isinstance(value, str) for value in texts.values()):
             raise ValueError("enveloppe mal formée.")
-        return Envelope(protocol_version=int(data["protocol_version"]), **texts)
+        proof = {name: str(data.get(name) or "") for name in ("sender_key", "signature")}
+        return Envelope(protocol_version=int(data["protocol_version"]), **texts, **proof)
 
 
 def parse_key_id(key_id: str) -> tuple[str, int]:
@@ -147,8 +150,10 @@ def parse_key_id(key_id: str) -> tuple[str, int]:
     return room_id_b64, int(epoch)
 
 
-def _aad(version: int, type_: str, algorithm: str, key_id: str) -> bytes:
-    return wire.encode_fields("anonymous/v2/aad", version, type_, algorithm, key_id)
+def _aad(version: int, type_: str, algorithm: str, key_id: str, sender_key: str) -> bytes:
+    # La clé de l'auteur est authentifiée : le serveur ne peut pas re-signer
+    # un message avec une autre clé sans casser le déchiffrement.
+    return wire.encode_fields("anonymous/v3/aad", version, type_, algorithm, key_id, sender_key)
 
 
 def encrypt_message(
@@ -156,14 +161,17 @@ def encrypt_message(
     plaintext: bytes,
     algorithm: str = DEFAULT_ALGORITHM,
     envelope_type: str = "msg",
+    sender_key: bytes = b"",
 ) -> Envelope:
     epoch = keyring.current_epoch()
     key_id = f"{b64e(keyring.room.room_id)}.{epoch}"
     nonce, ciphertext = keyring.key_for_epoch(epoch).seal(
-        algorithm, plaintext, _aad(PROTOCOL_VERSION, envelope_type, algorithm, key_id)
+        algorithm, plaintext, _aad(PROTOCOL_VERSION, envelope_type, algorithm, key_id, b64e(sender_key))
     )
     keyring.note_message_sent()
-    return Envelope(PROTOCOL_VERSION, envelope_type, algorithm, key_id, b64e(nonce), b64e(ciphertext))
+    return Envelope(
+        PROTOCOL_VERSION, envelope_type, algorithm, key_id, b64e(nonce), b64e(ciphertext), b64e(sender_key)
+    )
 
 
 def decrypt_message(keyring: EpochKeyring, envelope: Envelope) -> bytes:
@@ -177,14 +185,20 @@ def decrypt_message(keyring: EpochKeyring, envelope: Envelope) -> bytes:
             envelope.algorithm,
             b64d(envelope.nonce),
             b64d(envelope.ciphertext),
-            _aad(envelope.protocol_version, envelope.type, envelope.algorithm, envelope.key_id),
+            _aad(
+                envelope.protocol_version,
+                envelope.type,
+                envelope.algorithm,
+                envelope.key_id,
+                envelope.sender_key,
+            ),
         )
     except ValueError as error:
         raise DecryptionError("échec du déchiffrement.") from error
 
 
 def derive_file_key(keyring: EpochKeyring, epoch: int, file_salt: bytes) -> _core.SecretKey:
-    return keyring.key_for_epoch(epoch).derive(file_salt, b"anonymous/v2/file")
+    return keyring.key_for_epoch(epoch).derive(file_salt, b"anonymous/v3/file")
 
 
 # Échange de clés hybride : start -> respond -> finish
@@ -253,3 +267,18 @@ def canonical_envelope_bytes(room: str, envelope: Envelope) -> bytes:
     )
 
 
+def verify_sender(room: str, envelope: Envelope) -> str | None:
+    """Empreinte de la clé de l'auteur si sa signature est valide, sinon `None`."""
+    try:
+        public = b64d(envelope.sender_key)
+        signature = b64d(envelope.signature)
+    except ValueError:
+        return None
+    if not _core.verify_signature(public, canonical_envelope_bytes(room, envelope), signature):
+        return None
+    return key_fingerprint(public)
+
+
+def key_fingerprint(public: bytes) -> str:
+    digest = hashlib.sha384(wire.encode_fields("anonymous/v3/signer", b64e(public))).hexdigest()[:32]
+    return " ".join(digest[i : i + 4] for i in range(0, 32, 4))

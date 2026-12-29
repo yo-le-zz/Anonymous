@@ -28,6 +28,9 @@ def handle_command(command: str) -> bool:
         ui.show_system_message("/reply [id] texte         répondre (dernier message par défaut)")
         ui.show_system_message("/nick numéro nom [couleur]  pseudo local (jamais envoyé)")
         ui.show_system_message("/admin claim|reload|room-password   administration éphémère")
+        ui.show_system_message("/verify [numéro]            empreinte de la clé d'un auteur")
+        ui.show_system_message("/upload resume|abandon     reprendre un envoi interrompu")
+        ui.show_system_message("/room ttl <salon> <durée>   durée de vie (administrateur)")
         ui.show_system_message("/quit                     quitter")
         ui.show_system_message("texte + Entrée            envoyer un message")
         return False
@@ -65,7 +68,11 @@ def handle_command(command: str) -> bool:
 
     if cmd == "/upload":
         if not args:
-            ui.show_system_message("Utilisation : /upload chemin_du_fichier")
+            ui.show_system_message("Utilisation : /upload chemin_du_fichier | resume | abandon")
+        elif args == ["resume"]:
+            files.handle_resume()
+        elif args == ["abandon"]:
+            files.handle_abandon()
         else:
             files.handle_upload(" ".join(args))
         return False
@@ -88,6 +95,10 @@ def handle_command(command: str) -> bool:
 
     if cmd == "/reply":
         chat.handle_reply(args)
+        return False
+
+    if cmd == "/verify":
+        chat.handle_verify(args)
         return False
 
     if cmd == "/nick":

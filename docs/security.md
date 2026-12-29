@@ -29,7 +29,9 @@ Tous les points ci-dessous sont corrigés et, sauf mention, couverts par les tes
 | Fichier partiel laissé après un échec | écriture atomique |
 
 ## Risques résiduels
-- Pas de confidentialité persistante ni d'authentification des auteurs entre membres.
+- Pas de confidentialité persistante. Les auteurs ne sont authentifiés que pour la durée d'une session.
+- La durée de vie est appliquée par le serveur et l'affichage : un membre peut avoir copié le message. Les fichiers suivent la rétention globale.
+- Une réservation d'envoi inactive occupe le quota jusqu'à une heure.
 - `rooms.json` non chiffré au repos.
 - Un salon sans mot de passe n'est pas confidentiel vis-à-vis du serveur.
 - `/files` ne dépend que de l'accès au serveur : un abus peut remplir le quota
