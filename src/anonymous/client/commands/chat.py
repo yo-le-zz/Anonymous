@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import requests
 
+from anonymous.client import view
 from anonymous.client import net
 from anonymous.client import incoming, session, state, ui
 from anonymous.client.config import Config
@@ -238,3 +239,15 @@ def handle_verify(args: list[str]) -> None:
         ui.show_system_message("Message introuvable : /verify <numéro>")
         return
     ui.show_system_message(f"{entry['display_name']} : {entry['sender']}")
+
+
+def handle_search(args: list[str]) -> None:
+    query = " ".join(args)
+    if not query:
+        ui.show_system_message("Utilisation : /search <texte>")
+        return
+    with state.messages_lock:
+        found = view.search(list(state.messages), query)
+    ui.show_system_message(f"{len(found)} résultat(s) pour « {query} » (messages chargés seulement) :")
+    for line in found:
+        ui.show_system_message(line)

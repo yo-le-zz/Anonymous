@@ -52,7 +52,7 @@ def _call(method: str, url: str, **kwargs):
     return requests.request(method, url, proxies=net.proxies(url), **kwargs)
 
 
-def transfer(job: dict) -> str:
+def transfer(job: dict, progress=lambda done, total: None) -> str:
     """Envoie le tampon depuis l'offset connu du serveur ; retourne le file_id."""
     base = job["server"]
     total = spool_path().stat().st_size
@@ -80,6 +80,7 @@ def transfer(job: dict) -> str:
             with open(spool_path(), "rb") as handle:
                 while not status.get("file_id"):
                     offset = int(status["offset"])
+                    progress(offset, total)
                     handle.seek(offset)
                     response = _call(
                         "PUT",

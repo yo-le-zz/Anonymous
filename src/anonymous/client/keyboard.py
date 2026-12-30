@@ -90,7 +90,15 @@ def input_loop(window):
         is_enter = key in (curses.KEY_ENTER, 10, 13, 27, "\n", "\r")
         is_backspace = key in (curses.KEY_BACKSPACE, 127, 8, "\x7f", "\b")
 
-        if is_enter:
+        if key in (curses.KEY_PPAGE, curses.KEY_NPAGE, curses.KEY_END):
+            if key == curses.KEY_END:
+                state.scroll = 0
+            else:  # la borne haute est appliquée à l'affichage
+                step = state.page_size if key == curses.KEY_PPAGE else -state.page_size
+                state.scroll = max(0, state.scroll + step)
+
+        elif is_enter:
+            state.scroll = 0
             text = input_text.strip()
             input_text = ""
             state._history_index = None

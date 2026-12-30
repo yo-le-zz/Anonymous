@@ -22,11 +22,11 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 Binaires et paquets : page Releases.
 
 ```bash
-sudo apt install ./anonymous_3.1.0_amd64.deb            # client
-sudo apt install ./anonymous-server_3.1.0_amd64.deb     # serveur
+sudo apt install ./anonymous_3.2.0_amd64.deb            # client
+sudo apt install ./anonymous-server_3.2.0_amd64.deb     # serveur
 sudo systemctl enable --now anonymous-server
 # Fedora
-sudo dnf install ./anonymous-3.1.0-1.x86_64.rpm
+sudo dnf install ./anonymous-3.2.0-1.x86_64.rpm
 # ou
 docker compose up -d
 ```
@@ -55,6 +55,8 @@ bonjour à tous
 | `/room invite [salon]`, `/room import <invitation> [nom]` | invitation par QR code |
 | `/room exchange start\|respond\|finish` | clé aléatoire post-quantique |
 | `/upload <chemin>`, `/upload resume\|abandon`, `/download [#n]` | fichiers |
+| `/search <texte>` | recherche dans les messages chargés |
+| Page préc. / Page suiv. / Fin | défilement |
 | `/verify [#n]` | empreinte de la clé d'un auteur |
 | `/join <salon> [mdp] ttl=12h`, `/room ttl` | messages à durée limitée |
 | `/react`, `/reply`, `/nick` | messages |

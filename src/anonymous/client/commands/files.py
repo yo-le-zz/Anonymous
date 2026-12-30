@@ -102,8 +102,9 @@ def _start_transfer(job: dict) -> None:
         return
 
     def worker():
+        label = f"Envoi {job['meta']['filename']}"
         try:
-            file_id = uploads.transfer(job)
+            file_id = uploads.transfer(job, lambda done, total: ui.set_progress(label, done, total))
             with state.state_lock:
                 same = (state.server_url, state.current_room_name) == (job["server"], job["room"])
             if not same:
@@ -121,6 +122,7 @@ def _start_transfer(job: dict) -> None:
             ui.show_system_message(f"Envoi interrompu : {error} — /upload resume")
         finally:
             _transfer_running.release()
+            ui.clear_progress(label)
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -221,6 +223,7 @@ def handle_download(file_id: str | None = None) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     def worker():
+        label = f"Réception {meta_json.filename}"
         try:
             response = requests.get(
                 f"{base_url}/files/{file_id}", proxies=net.proxies(f"{base_url}/files/{file_id}"),
@@ -241,7 +244,14 @@ def handle_download(file_id: str | None = None) -> None:
                 meta_json.chunk_count,
             )
 
-            save_stream_to_path(plain_chunks, destination, Config["network"]["max_download_size_bytes"])
+            def counted():
+                done = 0
+                for chunk in plain_chunks:
+                    done += len(chunk)
+                    ui.set_progress(label, done, meta_json.size_bytes)
+                    yield chunk
+
+            save_stream_to_path(counted(), destination, Config["network"]["max_download_size_bytes"])
 
             ui.show_system_message(
                 f"Téléchargé : {destination} (ouvrez-le manuellement, "
@@ -250,5 +260,7 @@ def handle_download(file_id: str | None = None) -> None:
 
         except Exception as error:
             ui.show_system_message(f"Erreur de téléchargement : {error}")
+        finally:
+            ui.clear_progress(label)
 
     threading.Thread(target=worker, daemon=True).start()

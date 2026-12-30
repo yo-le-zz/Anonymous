@@ -44,6 +44,11 @@ is_admin: bool = False  # jamais annoncé au serveur ni visible des autres
 # simple confort d'affichage local, valable seulement pour la
 # connexion en cours.
 sender_keys: dict[int, str] = {}  # numéro -> empreinte de la première clé vue
+scroll = 0  # lignes remontées depuis le bas
+line_count = 0
+page_size = 10
+prompting = False
+progress: dict[str, tuple[int, int]] = {}
 local_nicknames: dict[int, tuple[str, str]] = {}  # numéro -> (nom, couleur)
 NICKNAME_COLORS = ("cyan", "green", "yellow", "magenta", "white", "red")
 NICKNAME_COLOR_PAIRS = {"cyan": 1, "green": 2, "red": 3, "yellow": 4, "magenta": 5, "white": 6}
@@ -75,6 +80,7 @@ COMMAND_HELP = [
     ("/disconnect", "", "se déconnecter"),
     ("/server", "", "état de connexion"),
     ("/join", "<salon> [mot_de_passe]", "rejoindre/créer un salon simple"),
+    ("/search", "<texte>", "chercher dans les messages affichés"),
     ("/verify", "[numéro]", "vérifier la clé d'un auteur"),
     ("/room", "new|join|use|leave|list|password|invite|import|exchange ...", "gérer les salons (avancé)"),
     ("/upload", "<chemin>", "envoyer un fichier chiffré"),

@@ -5,7 +5,7 @@ from __future__ import annotations
 import curses
 import time
 
-from anonymous.client import incoming, state
+from anonymous.client import incoming, state, view
 from anonymous.client.text import clean
 
 
@@ -143,6 +143,7 @@ def _prompt_line(prompt_text: str, default: str = "") -> str:
     text = ""
 
     curses.curs_set(1)
+    state.prompting = True
     try:
         while True:
             safe_addstr(state.screen, height - 1, 0, " " * (width - 1))
@@ -176,6 +177,7 @@ def _prompt_line(prompt_text: str, default: str = "") -> str:
             elif isinstance(key, str) and key.isprintable():
                 text += key
     finally:
+        state.prompting = False
         curses.curs_set(0)
 
 
@@ -219,6 +221,81 @@ def _matching_commands(input_text: str) -> list[tuple[str, str, str]]:
     return [c for c in state.COMMAND_HELP if c[0].startswith(typed_command)][:5]
 
 
+def _message_lines(messages: list[dict], width: int) -> list[list[tuple[int, str, int]]]:
+    """Lignes d'écran : chaque ligne est une liste de `(colonne, texte, style)`."""
+    # Regroupe les lignes indisponibles identiques en « (×N) ».
+    collapsed: list[tuple[dict, int]] = []
+    for message in messages:
+        previous = collapsed[-1][0] if collapsed else None
+        if (
+            previous is not None
+            and message.get("unavailable")
+            and previous.get("unavailable")
+            and previous.get("content") == message.get("content")
+        ):
+            collapsed[-1] = (previous, collapsed[-1][1] + 1)
+        else:
+            collapsed.append((message, 1))
+
+    usable = max(4, width - 3)
+    lines: list[list[tuple[int, str, int]]] = []
+    for message, repeats in collapsed:
+        content = str(message.get("content", ""))
+        if repeats > 1:
+            content = f"{content}  (×{repeats})"
+
+        if message.get("system") or message.get("unavailable"):
+            attributes = (
+                curses.color_pair(4) if message.get("system") else curses.color_pair(3) | curses.A_DIM
+            )
+            lines.extend([(2, part, attributes)] for part in view.wrap(clean(content), usable))
+            continue
+
+        room_seq = message.get("room_seq")
+        id_prefix = f"#{room_seq} " if room_seq is not None else ""
+        number = message.get("anonymous_number")
+        nickname = state.local_nicknames.get(number) if number is not None else None
+        pair = state.NICKNAME_COLOR_PAIRS.get(nickname[1], 1) if nickname else 1
+        prefix = clean(f"{message.get('display_name', 'Anonymous #??????')} : ")
+
+        if room_seq is not None:
+            with state.reactions_lock:
+                reactions = dict(state.reactions_by_target.get(room_seq) or {})
+            if reactions:
+                content += "  " + " ".join(f"{emoji}×{count}" for emoji, count in reactions.items())
+
+        used = len(id_prefix) + sum(view.char_width(c) for c in prefix)
+        first, *rest = view.wrap(clean(content), usable - used, usable - 2)
+        lines.append(
+            [
+                (2, id_prefix, curses.A_DIM),
+                (2 + len(id_prefix), prefix, curses.color_pair(pair) | curses.A_BOLD),
+                (2 + used, first, curses.color_pair(6)),
+            ]
+        )
+        lines.extend([(4, part, curses.color_pair(6))] for part in rest)
+    return lines
+
+
+def refresh() -> None:
+    """Redessine depuis un fil d'arrière-plan, sans écraser une question en cours."""
+    if state.screen is not None and not state.prompting:
+        draw_chat(state.screen, _current_input_text())
+
+
+def set_progress(label: str, done: int, total: int) -> None:
+    previous = state.progress.get(label)
+    state.progress[label] = (done, total)
+    # Au plus un rafraîchissement par point de pourcentage.
+    if previous is None or int(previous[0] * 100 / max(1, total)) != int(done * 100 / max(1, total)):
+        refresh()
+
+
+def clear_progress(label: str) -> None:
+    state.progress.pop(label, None)
+    refresh()
+
+
 def draw_chat(window, input_text=""):
     with state.draw_lock:
         height, width = window.getmaxyx()
@@ -245,7 +322,11 @@ def draw_chat(window, input_text=""):
         suggestions = _matching_commands(input_text)
         typing_text = _typing_status_text()
 
-        reserved_bottom = 2  # séparateur + ligne de saisie
+        status_lines = [view.progress_bar(label, *values) for label, values in list(state.progress.items())]
+        if state.scroll:
+            status_lines.append(f"↑ historique ({state.scroll} lignes plus bas) — Fin pour revenir")
+
+        reserved_bottom = 2 + len(status_lines)  # séparateur + ligne de saisie + états
         if typing_text:
             reserved_bottom += 1
         if suggestions:
@@ -256,65 +337,19 @@ def draw_chat(window, input_text=""):
             current_messages = [m for m in state.messages if not m.get("expires_at") or m["expires_at"] > now]
 
         message_height = max(1, height - 2 - reserved_bottom)
-        visible = current_messages[-message_height:]
+        lines = _message_lines(current_messages, width)
 
-        # Regroupe les lignes indisponibles/système consécutives et
-        # identiques (ex. plusieurs messages non déchiffrables d'affilée)
-        # en une seule ligne "(×N)", plutôt que de répéter N fois le
-        # même texte à l'écran.
-        collapsed: list[tuple[dict, int]] = []
-        for message in visible:
-            if (
-                collapsed
-                and message.get("unavailable")
-                and collapsed[-1][0].get("unavailable")
-                and collapsed[-1][0].get("content") == message.get("content")
-            ):
-                previous_message, count = collapsed[-1]
-                collapsed[-1] = (previous_message, count + 1)
-            else:
-                collapsed.append((message, 1))
+        # En remontant dans l'historique, la vue reste en place à l'arrivée
+        # de nouveaux messages.
+        if state.scroll and len(lines) > state.line_count:
+            state.scroll += len(lines) - state.line_count
+        state.line_count = len(lines)
+        state.page_size = max(1, message_height - 1)
+        start, end, state.scroll = view.window_bounds(len(lines), message_height, state.scroll)
 
-        y = 2
-        for message, repeat_count in collapsed:
-            if y >= height - reserved_bottom:
-                break
-
-            content = message.get("content", "")
-            if repeat_count > 1:
-                content = f"{content}  (×{repeat_count})"
-
-            if message.get("system"):
-                safe_addstr(window, y, 2, content, curses.color_pair(4))
-            elif message.get("unavailable"):
-                safe_addstr(window, y, 2, content, curses.color_pair(3) | curses.A_DIM)
-            else:
-                # Numéro affiché et utilisé pour /react, /reply,
-                # /download <N> : propre au salon courant (room_seq),
-                # PAS l'id global en base — voir docs/crypto.md.
-                room_seq = message.get("room_seq")
-                id_prefix = f"#{room_seq} " if room_seq is not None else ""
-                safe_addstr(window, y, 2, id_prefix, curses.A_DIM)
-
-                number = message.get("anonymous_number")
-                nickname_entry = state.local_nicknames.get(number) if number is not None else None
-                color_pair_number = state.NICKNAME_COLOR_PAIRS.get(nickname_entry[1], 1) if nickname_entry else 1
-
-                prefix = f"{message.get('display_name', 'Anonymous #??????')} : "
-                x = 2 + len(id_prefix)
-                safe_addstr(window, y, x, prefix, curses.color_pair(color_pair_number) | curses.A_BOLD)
-
-                full_content = content
-                if room_seq is not None:
-                    with state.reactions_lock:
-                        target_reactions = state.reactions_by_target.get(room_seq)
-                    if target_reactions:
-                        summary = " ".join(f"{emoji}×{n}" for emoji, n in target_reactions.items())
-                        full_content = f"{content}  {summary}"
-
-                safe_addstr(window, y, x + len(prefix), full_content, curses.color_pair(6))
-
-            y += 1
+        for y, segments in enumerate(lines[start:end], start=2):
+            for x, text, attributes in segments:
+                safe_addstr(window, y, x, text, attributes)
 
         bottom_y = height - reserved_bottom
 
@@ -328,11 +363,15 @@ def draw_chat(window, input_text=""):
                 curses.color_pair(5) | curses.A_ITALIC if hasattr(curses, "A_ITALIC") else curses.color_pair(5),
             )
 
+        for offset, line in enumerate(status_lines, start=len(status_lines)):
+            safe_addstr(window, height - 2 - 2 * len(status_lines) + offset, 2, line, curses.color_pair(1))
+
         safe_addstr(window, height - 2, 0, "-" * max(1, width - 1), curses.color_pair(1))
         safe_addstr(window, height - 1, 0, "> ", curses.color_pair(2) | curses.A_BOLD)
-        safe_addstr(window, height - 1, 2, input_text, curses.color_pair(6))
+        shown = input_text[-max(1, width - 4) :]  # la fin d'une saisie longue reste visible
+        safe_addstr(window, height - 1, 2, shown, curses.color_pair(6))
 
-        cursor_x = min(width - 1, 2 + len(input_text))
+        cursor_x = min(width - 1, 2 + len(shown))
         try:
             window.move(height - 1, cursor_x)
         except curses.error:

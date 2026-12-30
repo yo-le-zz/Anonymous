@@ -3,6 +3,18 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [3.2.0] — 2026-12-30
+
+Compatible avec la 3.x (même protocole).
+
+### Ajouté
+- Barre de progression des envois et réceptions.
+- `/search` dans les messages chargés.
+- Défilement (Page préc./suiv., Fin).
+
+### Modifié
+- Les longs messages et la saisie ne sont plus tronqués.
+
 ## [3.1.0] — 2026-12-29
 
 ### Ajouté
