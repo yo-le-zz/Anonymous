@@ -19,13 +19,20 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import stat
 import tempfile
 from pathlib import Path
 
-from anonymous.client.crypto import Room
+from anonymous import _core
+from anonymous.client.crypto import Room, b64d, b64e
 
 DIR_MODE = 0o700
+_VAULT_AAD = b"anonymous/rooms/v1"
+
+
+class StoreLocked(Exception):
+    """`rooms.json` est chiffré et la phrase secrète manque ou est fausse."""
 
 
 def data_home() -> Path:
@@ -85,6 +92,62 @@ class ClientStore:
     def __init__(self, base_dir: Path | None = None):
         self.base_dir = base_dir or data_home()
         _ensure_dir(self.base_dir)
+        self._vault: tuple[_core.SecretKey, bytes] | None = None
+
+    # -------------------- chiffrement au repos --------------------
+
+    def is_encrypted(self) -> bool:
+        try:
+            raw = json.loads(self.rooms_file.read_text())
+        except (OSError, ValueError):
+            return False
+        return isinstance(raw, dict) and "vault" in raw
+
+    def unlock(self, passphrase: str) -> bool:
+        try:
+            vault = json.loads(self.rooms_file.read_text())["vault"]
+            salt = b64d(vault["salt"])
+            key = _core.derive_password_key(passphrase.encode("utf-8"), salt)
+            key.open("AES-256-GCM", b64d(vault["nonce"]), b64d(vault["data"]), _VAULT_AAD)
+        except (OSError, KeyError, TypeError, ValueError):
+            return False
+        self._vault = (key, salt)
+        return True
+
+    def set_passphrase(self, passphrase: str | None) -> None:
+        """Chiffre `rooms.json` (ou le déchiffre avec `None`)."""
+        raw = self._read_raw()  # lève StoreLocked plutôt que d'écraser
+        if passphrase is None:
+            self._vault = None
+        else:
+            salt = secrets.token_bytes(16)
+            self._vault = (_core.derive_password_key(passphrase.encode("utf-8"), salt), salt)
+        self._write_raw(raw)
+
+    def _read_raw(self) -> dict:
+        if not self.rooms_file.exists():
+            return {}
+        raw = json.loads(self.rooms_file.read_text())
+        if not (isinstance(raw, dict) and "vault" in raw):
+            return raw
+        if self._vault is None:
+            raise StoreLocked("rooms.json est chiffré.")
+        try:
+            vault = raw["vault"]
+            clear = self._vault[0].open(
+                "AES-256-GCM", b64d(vault["nonce"]), b64d(vault["data"]), _VAULT_AAD
+            )
+            return json.loads(clear)
+        except (KeyError, TypeError, ValueError) as error:
+            raise StoreLocked("rooms.json illisible avec cette phrase secrète.") from error
+
+    def _write_raw(self, raw: dict) -> None:
+        content = json.dumps(raw, indent=2)
+        if self._vault is not None:
+            key, salt = self._vault
+            nonce, data = key.seal("AES-256-GCM", content.encode("utf-8"), _VAULT_AAD)
+            content = json.dumps({"vault": {"salt": b64e(salt), "nonce": b64e(nonce), "data": b64e(data)}})
+        _write_secret(self.rooms_file, content)
 
     # -------------------- rooms --------------------
 
@@ -103,8 +166,8 @@ class ClientStore:
             print(warning)
 
         try:
-            raw = json.loads(path.read_text())
-        except (json.JSONDecodeError, OSError):
+            raw = self._read_raw()
+        except (ValueError, OSError):
             return {}
 
         rooms: dict[str, Room] = {}
@@ -124,7 +187,7 @@ class ClientStore:
             return {}
 
         try:
-            raw = json.loads(path.read_text())
+            raw = self._read_raw()
             for entry in raw.values():
                 entry.pop("server_password", None)  # mot de passe en clair de la v1
             return raw
@@ -154,7 +217,7 @@ class ClientStore:
             "access_token": access_token if access_token is not None else existing_password,
         }
 
-        _write_secret(self.rooms_file, json.dumps(raw, indent=2))
+        self._write_raw(raw)
 
     def delete_room(self, name: str) -> bool:
         raw = self._load_raw_rooms()
@@ -163,7 +226,7 @@ class ClientStore:
             return False
 
         del raw[name]
-        _write_secret(self.rooms_file, json.dumps(raw, indent=2))
+        self._write_raw(raw)
         return True
 
     # -------------------- servers --------------------

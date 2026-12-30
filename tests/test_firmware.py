@@ -3,6 +3,7 @@
 Nécessite : cargo build --release --manifest-path firmware/Cargo.toml
 """
 
+import json
 import socket
 import subprocess
 import time
@@ -66,7 +67,9 @@ def test_client_and_firmware_interoperate(board):
         body = _message(board, identity, session["session_id"], keyring)
         response = requests.post(f"{board}/messages", json=body, timeout=5)
         assert response.status_code == 200, response.text
-        assert '"message_created"' in websocket.recv(timeout=5)
+        event = json.loads(websocket.recv(timeout=5))
+        assert event["type"] == "message_created"
+        assert crypto.decrypt_message(keyring, crypto.Envelope.from_dict(event["envelope"])) == b"bonjour"
 
     stored = response.json()
     received = crypto.Envelope.from_dict(stored)

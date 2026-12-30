@@ -48,6 +48,7 @@ scroll = 0  # lignes remontées depuis le bas
 line_count = 0
 page_size = 10
 prompting = False
+notify_enabled: bool | None = None  # None : valeur de client.toml
 progress: dict[str, tuple[int, int]] = {}
 local_nicknames: dict[int, tuple[str, str]] = {}  # numéro -> (nom, couleur)
 NICKNAME_COLORS = ("cyan", "green", "yellow", "magenta", "white", "red")
@@ -80,6 +81,7 @@ COMMAND_HELP = [
     ("/disconnect", "", "se déconnecter"),
     ("/server", "", "état de connexion"),
     ("/join", "<salon> [mot_de_passe]", "rejoindre/créer un salon simple"),
+    ("/notify", "on|off", "prévenir à l'arrivée d'un message"),
     ("/search", "<texte>", "chercher dans les messages affichés"),
     ("/verify", "[numéro]", "vérifier la clé d'un auteur"),
     ("/room", "new|join|use|leave|list|password|invite|import|exchange ...", "gérer les salons (avancé)"),

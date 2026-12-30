@@ -15,6 +15,7 @@ DEFAULT_CONFIG = {
     "ui": {
         "theme": "default",
     },
+    "notifications": {"enabled": False},
     "network": {
         "use_tor": False,  # True : tout le trafic passe par Tor
         "tor_proxy": "socks5h://127.0.0.1:9050",

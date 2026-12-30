@@ -22,11 +22,11 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 Binaires et paquets : page Releases.
 
 ```bash
-sudo apt install ./anonymous_3.2.0_amd64.deb            # client
-sudo apt install ./anonymous-server_3.2.0_amd64.deb     # serveur
+sudo apt install ./anonymous_3.3.0_amd64.deb            # client
+sudo apt install ./anonymous-server_3.3.0_amd64.deb     # serveur
 sudo systemctl enable --now anonymous-server
 # Fedora
-sudo dnf install ./anonymous-3.2.0-1.x86_64.rpm
+sudo dnf install ./anonymous-3.3.0-1.x86_64.rpm
 # ou
 docker compose up -d
 ```
@@ -55,6 +55,7 @@ bonjour à tous
 | `/room invite [salon]`, `/room import <invitation> [nom]` | invitation par QR code |
 | `/room exchange start\|respond\|finish` | clé aléatoire post-quantique |
 | `/upload <chemin>`, `/upload resume\|abandon`, `/download [#n]` | fichiers |
+| `/notify on\|off` | bip et bulle de bureau, sans contenu |
 | `/search <texte>` | recherche dans les messages chargés |
 | Page préc. / Page suiv. / Fin | défilement |
 | `/verify [#n]` | empreinte de la clé d'un auteur |
@@ -78,10 +79,20 @@ trafic passe par `127.0.0.1:9050`. Pour tout faire passer par Tor, mettez
 Un relais allégé tourne sur ESP32-S3 (8 Mo de PSRAM octale), avec rapport de
 bug par Wi-Fi ou câble : `docs/microcontroller.md`.
 
+## Chiffrer les clés sur le disque
+
+```bash
+anonymous --set-passphrase      # --remove-passphrase pour annuler
+```
+
+La phrase est demandée à chaque lancement. **Oubliée, elle ne peut pas être
+retrouvée** : les salons enregistrés sont perdus.
+
 ## Configuration
 
 Serveur : `packaging/server.toml`, détaillé dans `docs/server.md`
-(`anonymous-server config` ouvre un assistant). Client : préférences réseau dans
+(`anonymous-server config` ouvre un assistant ; notifications permanentes :
+`enabled = true` sous `[notifications]` dans `client.toml`). Client : préférences réseau dans
 `~/.local/share/anonymous/client.toml`. HTTPS : `docs/https.md`.
 
 ## Développement

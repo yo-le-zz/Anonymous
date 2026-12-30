@@ -104,7 +104,7 @@ fn process(relay: &mut Relay, input: &[u8]) -> Step {
     match relay.handle(&request) {
         Outcome::Reply(status, body) => Step::Answer(response(status, &body)),
         Outcome::Publish(message, room) => {
-            let event = json!({ "type": "message_created", "message": message }).to_string();
+            let event = json!({ "type": "message_created", "envelope": message }).to_string();
             Step::Publish(response(200, &message), room, event)
         }
     }
@@ -264,6 +264,51 @@ fn advance(
             };
             (alive(socket.read().map(drop)) && alive(socket.flush()))
                 .then(|| Connection::Socket(socket, room))
+        }
+    }
+}
+
+#[cfg(test)]
+mod fuzz {
+    //! Requêtes abîmées au hasard (graine fixe, donc reproductible) : aucune
+    //! ne doit faire paniquer la carte.
+
+    use super::*;
+
+    fn next(state: &mut u64) -> usize {
+        *state ^= *state << 13;
+        *state ^= *state >> 7;
+        *state ^= *state << 17;
+        (*state >> 1) as usize
+    }
+
+    #[test]
+    fn mutated_requests_never_panic() {
+        let seeds: [&[u8]; 4] = [
+            b"POST /messages HTTP/1.1\r\nContent-Length: 40\r\n\r\n{\"protocol_version\":3,\"room\":\"a\",\"x\":1}",
+            b"POST /rooms HTTP/1.1\r\nContent-Length: 36\r\n\r\n{\"name\":\"a\",\"ttl_seconds\":999999999}",
+            b"GET /messages?room=a&limit=999999999999999999999 HTTP/1.1\r\n\r\n",
+            b"GET /ws?room=a HTTP/1.1\r\nSec-WebSocket-Key: abc\r\n\r\n",
+        ];
+        let iterations: usize = std::env::var("FUZZ_ITERATIONS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20_000);
+        let mut relay = Relay::new(Options::default());
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        for round in 0..iterations {
+            let mut input = seeds[round % seeds.len()].to_vec();
+            for _ in 0..1 + next(&mut state) % 6 {
+                let at = next(&mut state) % (input.len() + 1);
+                match next(&mut state) % 4 {
+                    0 if at < input.len() => input[at] = next(&mut state) as u8,
+                    1 => input.truncate(at),
+                    2 => input.insert(at, next(&mut state) as u8),
+                    _ => input.extend_from_within(at..),
+                }
+                input.truncate(MAX_HEADER + MAX_BODY);
+            }
+            let _ = process(&mut relay, &input);
         }
     }
 }

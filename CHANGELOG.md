@@ -3,6 +3,19 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [3.3.0] — 2026-12-30
+
+Compatible avec la 3.x.
+
+### Ajouté
+- Chiffrement de `rooms.json` par phrase secrète.
+- Notifications sans contenu (`/notify`).
+- Fuzzing du protocole, du serveur et du firmware, avec un workflow hebdomadaire.
+
+### Corrigé
+- Firmware : les messages en direct n'atteignaient pas le client.
+- Serveur : erreur 500 sur une valeur `Infinity` ; la saisie invalide n'est plus renvoyée.
+
 ## [3.2.0] — 2026-12-30
 
 Compatible avec la 3.x (même protocole).

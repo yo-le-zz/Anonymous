@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "anonymous"
-version = "3.2.0"
+version = "3.3.0"
 description = "Chat de groupe chiffré de bout en bout, post-quantique, sans compte"
 readme = "README.md"
 authors = [{ name = "yolezz" }]
@@ -32,6 +32,7 @@ report = ["pyserial>=3.5"]
 [dependency-groups]
 dev = [
     "httpx>=0.28",
+    "hypothesis>=6.140",
     "maturin>=1.9,<2",
     "nuitka[onefile]>=4",
     "pytest>=9",

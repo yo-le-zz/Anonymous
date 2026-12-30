@@ -1,0 +1,29 @@
+name: Fuzzing
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install 1.91 --profile minimal
+      - run: uv sync --locked --group dev
+      - name: Python
+        env:
+          HYPOTHESIS_PROFILE: long
+        run: uv run pytest -q tests/test_fuzz.py
+      - name: Firmware
+        env:
+          FUZZ_ITERATIONS: "5000000"
+        run: cargo test --release --locked --manifest-path firmware/Cargo.toml

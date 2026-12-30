@@ -41,6 +41,7 @@ jobs:
         run: |
           cargo clippy --manifest-path firmware/Cargo.toml --locked --all-targets -- -D warnings
           cargo build --release --locked --manifest-path firmware/Cargo.toml
+          cargo test --release --locked --manifest-path firmware/Cargo.toml
       - name: Tests
         run: uv run pytest -v
 

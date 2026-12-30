@@ -28,6 +28,7 @@ def handle_command(command: str) -> bool:
         ui.show_system_message("/reply [id] texte         répondre (dernier message par défaut)")
         ui.show_system_message("/nick numéro nom [couleur]  pseudo local (jamais envoyé)")
         ui.show_system_message("/admin claim|reload|room-password   administration éphémère")
+        ui.show_system_message("/notify on|off               bip et bulle sans contenu")
         ui.show_system_message("/search <texte>             chercher ; Page préc./suiv. pour défiler")
         ui.show_system_message("/verify [numéro]            empreinte de la clé d'un auteur")
         ui.show_system_message("/upload resume|abandon     reprendre un envoi interrompu")
@@ -96,6 +97,14 @@ def handle_command(command: str) -> bool:
 
     if cmd == "/reply":
         chat.handle_reply(args)
+        return False
+
+    if cmd == "/notify":
+        if args not in (["on"], ["off"]):
+            ui.show_system_message("Utilisation : /notify on|off")
+        else:
+            state.notify_enabled = args == ["on"]
+            ui.show_system_message("Notifications " + ("activées." if state.notify_enabled else "coupées."))
         return False
 
     if cmd == "/search":

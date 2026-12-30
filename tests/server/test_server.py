@@ -1299,3 +1299,11 @@ def test_resumable_upload():
         assert client.get(url).json()["file_id"] == file_id
         assert client.get(f"/files/{file_id}").content == data
         assert client.get("/uploads/inconnu").status_code == 404
+
+
+@pytest.mark.parametrize("body", ["Infinity", "NaN", '{"password": Infinity}', '"mot-de-passe"'])
+def test_invalid_input_is_refused_without_echo(body):
+    with TestClient(app) as client:
+        response = client.post("/auth/login", content=body, headers={"content-type": "application/json"})
+        assert response.status_code in (400, 404, 422)
+        assert "mot-de-passe" not in response.text

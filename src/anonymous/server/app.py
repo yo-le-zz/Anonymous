@@ -7,7 +7,9 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from anonymous import __version__
 from anonymous.server import config as config_module
@@ -113,5 +115,13 @@ app = FastAPI(
     title="Anonymous", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 )
 app.add_middleware(SecurityMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, error: RequestValidationError):
+    """Ne renvoie pas la saisie : elle peut contenir un mot de passe, ou une
+    valeur (`Infinity`) impossible à réécrire en JSON."""
+    detail = [{"loc": list(item["loc"]), "msg": item["msg"]} for item in error.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 for _router in (sessions, admin, rooms, messages, files, web, realtime):
     app.include_router(_router.router)

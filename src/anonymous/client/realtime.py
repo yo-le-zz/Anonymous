@@ -9,13 +9,22 @@ import time
 import websockets
 
 from anonymous.client import net
-from anonymous.client import incoming, session, state, ui
+from anonymous.client import incoming, notify, session, state, ui
 from anonymous.client.config import Config
 from anonymous.client.protocol import build_ws_url
 
 # ============================================================
 # WEBSOCKET
 # ============================================================
+
+def _notify_for(entry: dict) -> None:
+    enabled = state.notify_enabled
+    if enabled is None:
+        enabled = Config["notifications"]["enabled"]
+    skipped = entry.get("is_reaction") or entry.get("unavailable")
+    if enabled and not skipped and entry.get("anonymous_number") != state.own_anonymous_number:
+        notify.new_message()
+
 
 async def websocket_listener_async(my_generation: int):
     backoff = Config["network"]["reconnect_backoff_seconds"]
@@ -90,6 +99,7 @@ async def websocket_listener_async(my_generation: int):
                     if data.get("type") == "message_created":
                         entry = incoming.prepare_incoming(data["envelope"])
                         ui.add_local_message(entry)
+                        _notify_for(entry)
 
                         if state.screen is not None:
                             ui.draw_chat(state.screen, ui._current_input_text())

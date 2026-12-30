@@ -88,8 +88,9 @@ désactivés (Linux). Les clés privées sont effacées par AWS-LC.
 
 **Non couvert :** textes clairs, mots de passe saisis et copies temporaires côté
 Python ne peuvent pas être effacés de façon fiable ; un attaquant root ou un
-poste compromis reste hors modèle. Les secrets de `rooms.json` (0600) ne sont
-pas chiffrés au repos.
+poste compromis reste hors modèle.
+`rooms.json` peut être chiffré (`anonymous --set-passphrase`) : Argon2id puis
+AES-256-GCM.
 
 ## 10. Compatibilité
 

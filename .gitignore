@@ -61,3 +61,4 @@ echange-*.txt
 # Firmware
 firmware/**/target/
 firmware/esp32s3/.embuild/
+.hypothesis/
