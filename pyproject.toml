@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "anonymous"
-version = "3.0.1"
+version = "3.1.0"
 description = "Chat de groupe chiffré de bout en bout, post-quantique, sans compte"
 readme = "README.md"
 authors = [{ name = "yolezz" }]
@@ -24,6 +24,10 @@ dependencies = [
 [project.scripts]
 anonymous = "anonymous.client.app:main"
 anonymous-server = "anonymous.server.cli:main"
+anonymous-report = "anonymous.report:main"
+
+[project.optional-dependencies]
+report = ["pyserial>=3.5"]
 
 [dependency-groups]
 dev = [

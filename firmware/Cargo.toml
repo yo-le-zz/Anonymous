@@ -1,0 +1,10 @@
+# Cibles compilables sur PC. La carte ESP32 (esp32s3/) a sa propre chaîne.
+[workspace]
+members = ["core", "host"]
+exclude = ["esp32s3"]
+resolver = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+overflow-checks = true

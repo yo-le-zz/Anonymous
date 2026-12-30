@@ -1,0 +1,20 @@
+[package]
+name = "anonymous-esp32s3"
+version = "3.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+anonymous-mcu = { path = "../core" }
+anyhow = "1"
+esp-idf-svc = "0.52"
+
+[build-dependencies]
+embuild = "0.33"
+
+[profile.release]
+opt-level = "s"
+lto = true
+overflow-checks = true

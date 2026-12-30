@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ["**"]
   workflow_call:
+    inputs:
+      skip_firmware:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +37,10 @@ jobs:
         run: uv sync --locked --group dev
       - name: Lint Python
         run: uv run ruff check --select F src tests
+      - name: Relais microcontrôleur (simulateur PC)
+        run: |
+          cargo clippy --manifest-path firmware/Cargo.toml --locked --all-targets -- -D warnings
+          cargo build --release --locked --manifest-path firmware/Cargo.toml
       - name: Tests
         run: uv run pytest -v
 
@@ -52,3 +60,32 @@ jobs:
         run: |
           cargo install cargo-audit --locked --version "^0.22"
           cargo audit --file rust/Cargo.lock
+          cargo audit --file firmware/Cargo.lock
+          cargo audit --file firmware/esp32s3/Cargo.lock
+
+  firmware:
+    name: Firmware ESP32-S3
+    if: inputs.skip_firmware != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: esp-rs/xtensa-toolchain@v1.7
+        with:
+          default: false
+          buildtargets: esp32s3
+          ldproxy: true
+      - uses: actions/cache@v4
+        with:
+          path: |
+            firmware/esp32s3/.embuild
+            firmware/esp32s3/target
+          key: esp32s3-${{ hashFiles('firmware/**/Cargo.lock', 'firmware/esp32s3/.cargo/config.toml', 'firmware/esp32s3/sdkconfig.defaults') }}
+      - name: espflash
+        run: |
+          curl -sSfL -o espflash.zip https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip
+          unzip -o espflash.zip -d "$HOME/.cargo/bin" && chmod +x "$HOME/.cargo/bin/espflash"
+      - run: ./scripts/build-firmware.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-build
+          path: dist/anonymous-esp32s3.bin

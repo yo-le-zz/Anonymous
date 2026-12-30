@@ -22,11 +22,11 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 Binaires et paquets : page Releases.
 
 ```bash
-sudo apt install ./anonymous_3.0.1_amd64.deb            # client
-sudo apt install ./anonymous-server_3.0.1_amd64.deb     # serveur
+sudo apt install ./anonymous_3.1.0_amd64.deb            # client
+sudo apt install ./anonymous-server_3.1.0_amd64.deb     # serveur
 sudo systemctl enable --now anonymous-server
 # Fedora
-sudo dnf install ./anonymous-3.0.1-1.x86_64.rpm
+sudo dnf install ./anonymous-3.1.0-1.x86_64.rpm
 # ou
 docker compose up -d
 ```
@@ -70,6 +70,11 @@ trafic passe par `127.0.0.1:9050`. Pour tout faire passer par Tor, mettez
 ## Versions
 
 `Incompatible.Majeure.Mineure/correctif`. Suite prévue : `docs/roadmap.md`.
+
+## Microcontrôleur
+
+Un relais allégé tourne sur ESP32-S3 (8 Mo de PSRAM octale), avec rapport de
+bug par Wi-Fi ou câble : `docs/microcontroller.md`.
 
 ## Configuration
 

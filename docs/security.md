@@ -43,3 +43,5 @@ Tous les points ci-dessous sont corrigés et, sauf mention, couverts par les tes
 ## Dépendances
 `pip-audit` et `cargo audit` : aucune vulnérabilité connue le 29/12/2026.
 Les deux tournent en CI.
+- Firmware : HTTP sans TLS, état en mémoire, jamais testé sur matériel ; bibliothèques ML-DSA (`fips204`) et Ed25519 différentes du serveur, non auditées ici.
+- `cargo audit` (29/12/2026) : aucune vulnérabilité ; le firmware hérite via ESP-IDF de dépendances signalées non maintenues ou fragiles (`heapless`, `chrono`).

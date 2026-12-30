@@ -55,3 +55,9 @@ rust/target/
 *.pem
 *.key
 echange-*.txt
+# Les .spec RPM sont des sources, pas des sorties PyInstaller
+!packaging/rpm/*.spec
+
+# Firmware
+firmware/**/target/
+firmware/esp32s3/.embuild/

@@ -11,10 +11,37 @@ permissions:
 jobs:
   validate:
     uses: ./.github/workflows/ci.yml
+    with:
+      skip_firmware: true
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: esp-rs/xtensa-toolchain@v1.7
+        with:
+          default: false
+          buildtargets: esp32s3
+          ldproxy: true
+      - name: espflash
+        run: |
+          curl -sSfL -o espflash.zip https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip
+          unzip -o espflash.zip -d "$HOME/.cargo/bin" && chmod +x "$HOME/.cargo/bin/espflash"
+      - run: ./scripts/build-firmware.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-build
+          path: dist/anonymous-esp32s3.bin
 
   build-linux:
     needs: validate
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.0.1
@@ -26,12 +53,41 @@ jobs:
       - name: Archives
         run: |
           mkdir -p artifacts
-          tar -C dist -czf artifacts/anonymous-linux-amd64.tar.gz anonymous
-          tar -C dist -czf artifacts/anonymous-server-linux-amd64.tar.gz anonymous-server
+          tar -C dist -czf artifacts/anonymous-linux-${{ matrix.arch }}.tar.gz anonymous
+          tar -C dist -czf artifacts/anonymous-server-linux-${{ matrix.arch }}.tar.gz anonymous-server
           cp dist/*.deb dist/*.rpm artifacts/
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-build
+          name: linux-${{ matrix.arch }}-build
+          path: artifacts/*
+
+  build-macos:
+    needs: validate
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install 1.91 --profile minimal
+      - run: uv sync --group dev --no-editable
+      - name: Binaires
+        run: |
+          build() {
+            uv run --no-sync python -m nuitka --onefile --assume-yes-for-downloads \
+              --include-module=anonymous._core --output-dir=dist --output-filename="$1" "$2" "${@:3}"
+          }
+          build anonymous scripts/entry_client.py --include-module=websockets.asyncio.client \
+            --include-package=segno --include-module=socks --include-package=python_socks \
+            --nofollow-import-to=anonymous.server
+          build anonymous-server scripts/entry_server.py --include-package=uvicorn \
+            --include-package=websockets --nofollow-import-to=anonymous.client
+          mkdir -p artifacts
+          tar -C dist -czf artifacts/anonymous-macos-arm64.tar.gz anonymous
+          tar -C dist -czf artifacts/anonymous-server-macos-arm64.tar.gz anonymous-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-build
           path: artifacts/*
 
   build-windows:
@@ -65,6 +121,7 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - if: startsWith(github.ref, 'refs/tags/')
         uses: docker/login-action@v3
@@ -78,15 +135,19 @@ jobs:
         with:
           context: .
           file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: ${{ startsWith(github.ref, 'refs/tags/') }}
           tags: |
             ghcr.io/${{ steps.image.outputs.name }}/anonymous-server:latest
             ghcr.io/${{ steps.image.outputs.name }}/anonymous-server:${{ github.ref_name }}
 
   release:
-    needs: [build-linux, build-windows, docker]
+    # macOS, arm64, Docker et le firmware n'empêchent pas de publier le reste.
+    needs: [validate, firmware, build-linux, build-macos, build-windows, docker]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/')
+      && needs.build-windows.result == 'success'
     permissions:
       contents: write
     steps:
@@ -96,6 +157,8 @@ jobs:
           pattern: "*-build"
           path: release-assets
           merge-multiple: true
+      - name: Vérifier que Linux amd64 est là
+        run: test -f release-assets/anonymous-linux-amd64.tar.gz
       - name: Notes et archive source
         run: |
           version="${GITHUB_REF_NAME#v}"

@@ -45,7 +45,7 @@ def handle_connect(args: list[str]) -> None:
         )
 
         if info.ok and info.json().get("protocol_version") != PROTOCOL_VERSION:
-            ui.show_system_message("Serveur incompatible : un serveur Anonymous v2 est requis.")
+            ui.show_system_message("Serveur incompatible : un serveur Anonymous v3 est requis.")
             return
 
         if info.status_code == 401 or (info.ok and info.json().get("auth_required")):

@@ -3,6 +3,16 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [3.1.0] — 2026-12-29
+
+### Ajouté
+- Relais pour ESP32-S3 (`firmware/`, PSRAM octale) et son simulateur sur PC.
+- `anonymous-report` : rapport de bug par Wi-Fi ou câble série.
+- Constructions automatiques : Linux arm64, macOS arm64, Docker arm64, firmware.
+
+### Corrigé
+- Le build Linux échouait : `.gitignore` excluait les fichiers `.spec` des RPM.
+
 ## [3.0.1] — 2026-12-29
 
 ### Corrigé

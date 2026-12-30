@@ -5,7 +5,7 @@
 # .deb Linux directement avec dpkg-deb — plus aucune dépendance à
 # l'outil tiers `meb`.
 #
-# Ce script cible Linux (amd64). Pour Windows, voir
+# Ce script cible Linux (amd64, arm64). Pour Windows, voir
 # .github/workflows/release.yml qui appelle Nuitka directement sur un
 # runner windows-latest (Nuitka doit tourner sur l'OS cible).
 #
@@ -17,7 +17,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)"
-ARCH="amd64"
+ARCH="$(dpkg --print-architecture)"
 DIST_DIR="dist"
 PKG_DIR="$DIST_DIR/pkg"
 

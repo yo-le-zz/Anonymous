@@ -1,3 +1,3 @@
 """Anonymous : chat de groupe chiffré de bout en bout, post-quantique."""
 
-__version__ = "3.0.1"
+__version__ = "3.1.0"

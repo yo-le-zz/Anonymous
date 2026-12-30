@@ -27,7 +27,7 @@ wheels = [
 
 [[package]]
 name = "anonymous"
-version = "3.0.1"
+version = "3.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "argon2-cffi" },
@@ -39,6 +39,11 @@ dependencies = [
     { name = "uvicorn" },
     { name = "websockets" },
     { name = "windows-curses", marker = "sys_platform == 'win32'" },
+]
+
+[package.optional-dependencies]
+report = [
+    { name = "pyserial" },
 ]
 
 [package.dev-dependencies]
@@ -56,6 +61,7 @@ requires-dist = [
     { name = "argon2-cffi", specifier = ">=25.1" },
     { name = "fastapi", specifier = ">=0.140" },
     { name = "pydantic", specifier = ">=2.13" },
+    { name = "pyserial", marker = "extra == 'report'", specifier = ">=3.5" },
     { name = "python-socks", extras = ["asyncio"], specifier = ">=2.7" },
     { name = "requests", extras = ["socks"], specifier = ">=2.34" },
     { name = "segno", specifier = ">=1.6" },
@@ -63,6 +69,7 @@ requires-dist = [
     { name = "websockets", specifier = ">=16" },
     { name = "windows-curses", marker = "sys_platform == 'win32'", specifier = ">=2.4" },
 ]
+provides-extras = ["report"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -720,6 +727,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/79/ed/5d12f19e8ad5e6a2ba0e1e10cdb1de6ee77a266065dc893645412aeb82bc/pygments-2.21.1.tar.gz", hash = "sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d", size = 5025033, upload-time = "2026-12-22T15:22:01.358Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl", hash = "sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6", size = 1256096, upload-time = "2026-12-22T15:21:59.604Z" },
+]
+
+[[package]]
+name = "pyserial"
+version = "3.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/7d/ae3f0a63f41e4d2f6cb66a5b57197850f919f59e558159a4dd3a818f5082/pyserial-3.5.tar.gz", hash = "sha256:3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb", size = 159125, upload-time = "2020-11-23T03:59:15.045Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl", hash = "sha256:c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0", size = 90585, upload-time = "2020-11-23T03:59:13.41Z" },
 ]
 
 [[package]]
