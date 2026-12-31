@@ -49,7 +49,7 @@ def _message(url, identity, session_id, keyring, room="salon"):
 
 
 def test_client_and_firmware_interoperate(board):
-    assert requests.get(f"{board}/server-info", timeout=5).json()["protocol_version"] == 3
+    assert requests.get(f"{board}/server-info", timeout=5).json()["protocol_version"] == 4
     identity = crypto.SigningIdentity()
     session = requests.post(
         f"{board}/session", json={"public_key": crypto.b64e(identity.public_key_bytes())}, timeout=5

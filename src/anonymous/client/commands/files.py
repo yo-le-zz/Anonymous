@@ -9,6 +9,8 @@ from pathlib import Path
 
 import requests
 
+from anonymous import _core
+from anonymous.client.crypto import b64d, b64e, file_keyring
 from anonymous.client import net
 from anonymous.client import incoming, session, state, ui, uploads
 from anonymous.client.config import Config
@@ -41,10 +43,11 @@ def handle_upload(path_str: str) -> None:
         return
 
     try:
-        epoch = keyring.current_epoch()
+        epoch = 0
+        own_keys = file_keyring()
         size = chunk_count = 0
         with open(path, "rb") as source, open(uploads.spool_path(), "wb") as spool:
-            file_nonce, _, chunks = encrypt_file_chunks(source, keyring, epoch)
+            file_nonce, _, chunks = encrypt_file_chunks(source, own_keys, epoch)
             for block in frame_chunks(chunks):
                 spool.write(block)
             size = source.tell()
@@ -66,6 +69,7 @@ def handle_upload(path_str: str) -> None:
             "chunk_count": chunk_count,
             "file_nonce": file_nonce.hex(),
             "epoch": epoch,
+            "file_key": b64e(own_keys.room.secret.export()),
         },
     }
     uploads.save_pending(job)
@@ -200,7 +204,7 @@ def handle_download(file_id: str | None = None) -> None:
                 except Exception:
                     continue
 
-    if meta_json is None or file_epoch is None:
+    if meta_json is None or file_epoch is None or not meta_json.file_key:
         ui.show_system_message("Métadonnées de fichier introuvables localement.")
         return
 
@@ -238,8 +242,8 @@ def handle_download(file_id: str | None = None) -> None:
 
             plain_chunks = decrypt_file_chunks(
                 encrypted_chunks,
-                active_keyring,
-                file_epoch,
+                file_keyring(_core.SecretKey.from_bytes(b64d(meta_json.file_key))),
+                0,
                 bytes.fromhex(meta_json.file_nonce),
                 meta_json.chunk_count,
             )

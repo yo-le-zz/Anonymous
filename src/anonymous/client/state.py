@@ -48,6 +48,7 @@ scroll = 0  # lignes remontées depuis le bas
 line_count = 0
 page_size = 10
 prompting = False
+mls = None  # canal MLS du salon actif
 notify_enabled: bool | None = None  # None : valeur de client.toml
 progress: dict[str, tuple[int, int]] = {}
 local_nicknames: dict[int, tuple[str, str]] = {}  # numéro -> (nom, couleur)

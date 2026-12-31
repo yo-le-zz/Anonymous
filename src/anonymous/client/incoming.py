@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from anonymous.client import session
 from anonymous.client import state
 from anonymous.client.crypto import DecryptionError, Envelope, decrypt_message, verify_sender
 from anonymous.client.crypto import parse_key_id as _parse_key_id_public
@@ -76,6 +77,9 @@ def prepare_incoming(envelope_dict: dict) -> dict:
             entry["unavailable"] = True
             return entry
         plaintext = decrypt_message(active_keyring, envelope)
+        channel = session.ensure_channel()
+        if channel is not None:  # pas de repli : un message hors MLS est refusé
+            plaintext = channel.decrypt(envelope.nonce, plaintext)
     except DecryptionError:
         entry["content"] = "[message chiffré indisponible]"
         entry["unavailable"] = True

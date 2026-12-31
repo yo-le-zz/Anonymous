@@ -230,6 +230,8 @@ def handle_verify(args: list[str]) -> None:
             ui.show_system_message("Aucune session active.")
             return
         ui.show_system_message(f"Votre empreinte : {key_fingerprint(identity.public_key_bytes())}")
+        if state.mls is not None:
+            ui.show_system_message(state.mls.describe())
         return
 
     reference = args[0].lstrip("#")

@@ -6,6 +6,7 @@ import threading
 
 import requests
 
+from anonymous.client import group
 from anonymous.client import net
 from anonymous.client import realtime, state, ui
 from anonymous.client.config import Config
@@ -36,6 +37,7 @@ def _leave_current_room() -> None:
     with state.state_lock:
         state.current_room_name = None
         state.current_room = None
+        state.mls = None
         state.keyring = None
         state.ws_generation += 1
 
@@ -68,6 +70,13 @@ def set_room(name: str, room: Room) -> None:
         state.ws_generation += 1
         my_generation = state.ws_generation
 
+    channel = ensure_channel()
+    if channel is not None:
+        try:
+            channel.sync()
+        except (requests.RequestException, group.GroupError, RuntimeError) as error:
+            ui.show_system_message(f"Groupe non rejoint pour l'instant : {error}")
+
     if should_reconnect:
         threading.Thread(
             target=realtime.websocket_listener, args=(my_generation,), daemon=True
@@ -81,6 +90,24 @@ def room_headers(room_name: str | None) -> dict:
     if token:
         headers[ROOM_PASSWORD_HEADER] = token
     return headers
+
+
+def ensure_channel() -> group.Channel | None:
+    """Canal MLS correspondant au serveur et au salon actifs."""
+    with state.state_lock:
+        base_url, room, name = state.server_url, state.current_room, state.current_room_name or "general"
+        if base_url is None or room is None or state.session_id is None:
+            state.mls = None
+        elif state.mls is None or (state.mls.base_url, state.mls.name) != (base_url, name):
+            state.mls = group.Channel(base_url, name, room)
+        return state.mls
+
+
+def current_session_id() -> str:
+    with state.state_lock:
+        if state.session_id is None:
+            raise RuntimeError("aucune session : /connect d'abord.")
+        return state.session_id
 
 
 def http_headers() -> dict:
@@ -136,9 +163,15 @@ def _build_signed_body(plaintext: bytes, envelope_type: str) -> dict:
         raise RuntimeError("aucune session ou salon actif — /connect puis /join.")
 
     room = room_name or "general"
+    channel = ensure_channel()
+    inner = channel.encrypt(plaintext) if channel else plaintext
+    with state.state_lock:  # la session a pu être renouvelée entre-temps
+        sid, identity = state.session_id, state.signing_identity
     envelope = encrypt_message(
-        keyring, plaintext, envelope_type=envelope_type, sender_key=identity.public_key_bytes()
+        keyring, inner, envelope_type=envelope_type, sender_key=identity.public_key_bytes()
     )
+    if channel:
+        channel.remember(envelope.nonce, plaintext)
     body = envelope.to_dict()
     body.pop("sender_key")  # le serveur connaît déjà la clé de la session
     body["session_id"] = sid

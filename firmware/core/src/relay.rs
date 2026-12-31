@@ -13,13 +13,17 @@ use sha2::{Digest, Sha384};
 use crate::report::Journal;
 use crate::verify;
 
-pub const PROTOCOL_VERSION: u64 = 3;
+pub const PROTOCOL_VERSION: u64 = 4;
 const MAX_SESSIONS: usize = 16;
 const MAX_NONCES: usize = 256; // au-delà, le client doit renouveler sa session
 const MAX_ROOMS: usize = 8;
 const MAX_TOKENS: usize = 16;
 pub const MAX_CIPHERTEXT: usize = 8000;
 const MESSAGES_PER_MINUTE: usize = 120;
+const KEPT_COMMITS: usize = 8;
+/// Environ quinze membres par salon.
+pub const MAX_MLS_BLOB: usize = 64 * 1024;
+const GROUP_IDLE: Duration = Duration::from_secs(30);
 
 type Reply = (u16, Value);
 
@@ -51,6 +55,14 @@ struct Room {
     sequence: u64,
 }
 
+struct Group {
+    generation: String,
+    epoch: u64,
+    group_info: String,
+    commits: VecDeque<(u64, String)>,
+    touched: Instant,
+}
+
 struct Stored {
     room: String,
     expires: Option<Instant>,
@@ -62,6 +74,9 @@ pub struct Relay {
     sessions: VecDeque<Session>,
     rooms: HashMap<String, Room>,
     messages: VecDeque<Stored>,
+    groups: HashMap<String, Group>,
+    /// Salons ayant au moins un abonné, tenu à jour par `server.rs`.
+    pub subscribed: HashSet<String>,
     tokens: VecDeque<String>,
     recent: VecDeque<Instant>,
     failures: VecDeque<Instant>,
@@ -81,7 +96,7 @@ pub struct Request<'a> {
 pub enum Outcome {
     Reply(u16, Value),
     /// Réponse, plus un événement à diffuser aux abonnés du salon.
-    Publish(Value, String),
+    Publish(Value, String, Value),
 }
 
 fn fail(status: u16, detail: &str) -> Reply {
@@ -138,6 +153,8 @@ impl Relay {
             sessions: VecDeque::new(),
             rooms: HashMap::new(),
             messages: VecDeque::new(),
+            groups: HashMap::new(),
+            subscribed: HashSet::new(),
             tokens: VecDeque::new(),
             recent: VecDeque::new(),
             failures: VecDeque::new(),
@@ -209,6 +226,8 @@ impl Relay {
             ("POST", "/rooms") => self.create_room(request),
             ("POST", "/messages") => self.post_message(request),
             ("GET", "/messages") => self.history(request),
+            ("GET", path) if path.starts_with("/mls/") => self.read_group(request, &path[5..]),
+            ("POST", path) if path.starts_with("/mls/") => self.publish_group(request, &path[5..]),
             (_, path) if path.starts_with("/files") || path.starts_with("/uploads") => {
                 Err(fail(403, "les fichiers sont désactivés sur ce serveur."))
             }
@@ -385,9 +404,9 @@ impl Relay {
             .position(|s| s.id == session_id)
             .ok_or_else(|| fail(401, "session inconnue ou expirée."))?;
         let signed = verify::encode_fields(&[
-            "anonymous/v3/message",
+            "anonymous/v4/message",
             room,
-            "3",
+            "4",
             type_,
             algorithm,
             key_id,
@@ -441,7 +460,104 @@ impl Relay {
             expires,
             body: message.clone(),
         });
-        Ok(Outcome::Publish(message, room.to_owned()))
+        let event = json!({ "type": "message_created", "envelope": &message });
+        Ok(Outcome::Publish(message, room.to_owned(), event))
+    }
+
+    fn live_group(&mut self, room: &str) -> Option<&mut Group> {
+        let idle = self
+            .groups
+            .get(room)
+            .is_some_and(|g| g.touched.elapsed() > GROUP_IDLE);
+        if idle && !self.subscribed.contains(room) {
+            self.groups.remove(room);
+        }
+        self.groups.get_mut(room)
+    }
+
+    fn read_group(&mut self, request: &Request, room: &str) -> Result<Outcome, Reply> {
+        self.room_access(
+            room,
+            request.headers.get("x-anonymous-room-password").copied(),
+        )?;
+        let since = request
+            .query
+            .get("since")
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0);
+        let Some(group) = self.live_group(room) else {
+            return Ok(Outcome::Reply(200, json!({ "generation": null })));
+        };
+        let commits: Vec<Value> = group
+            .commits
+            .iter()
+            .filter(|(epoch, _)| *epoch > since)
+            .map(|(epoch, data)| json!({ "epoch": epoch, "data": data }))
+            .collect();
+        Ok(Outcome::Reply(
+            200,
+            json!({ "generation": group.generation, "epoch": group.epoch,
+                    "group_info": group.group_info, "commits": commits }),
+        ))
+    }
+
+    /// Un seul commit accepté par époque : le relais ordonne, sans rien lire.
+    fn publish_group(&mut self, request: &Request, room: &str) -> Result<Outcome, Reply> {
+        self.room_access(
+            room,
+            request.headers.get("x-anonymous-room-password").copied(),
+        )?;
+        let body = parse(request.body)?;
+        let session = text(&body, "session_id")?;
+        if !self.sessions.iter().any(|s| s.id == session) {
+            return Err(fail(401, "session inconnue ou expirée."));
+        }
+        let generation = text(&body, "generation")?;
+        let group_info = text(&body, "group_info")?;
+        let commit = body["commit"].as_str().unwrap_or("");
+        let epoch = body["epoch"]
+            .as_u64()
+            .ok_or_else(|| fail(422, "époque manquante."))?;
+        if generation.len() != 32 || group_info.len() > MAX_MLS_BLOB || commit.len() > MAX_MLS_BLOB
+        {
+            return Err(fail(413, "groupe trop grand pour ce relais."));
+        }
+
+        let full = self.groups.len() >= MAX_ROOMS;
+        match self.live_group(room) {
+            None if epoch == 0 && commit.is_empty() => {
+                if full {
+                    return Err(fail(503, "trop de groupes actifs."));
+                }
+                let group = Group {
+                    generation: generation.to_owned(),
+                    epoch: 0,
+                    group_info: group_info.to_owned(),
+                    commits: VecDeque::new(),
+                    touched: Instant::now(),
+                };
+                self.groups.insert(room.to_owned(), group);
+            }
+            Some(group)
+                if !commit.is_empty()
+                    && group.generation == generation
+                    && epoch == group.epoch + 1 =>
+            {
+                group.epoch = epoch;
+                group.group_info = group_info.to_owned();
+                group.touched = Instant::now();
+                if group.commits.len() >= KEPT_COMMITS {
+                    group.commits.pop_front();
+                }
+                group.commits.push_back((epoch, commit.to_owned()));
+            }
+            _ => return Err(fail(409, "le groupe a changé.")),
+        }
+        Ok(Outcome::Publish(
+            json!({ "epoch": epoch }),
+            room.to_owned(),
+            json!({ "type": "mls", "epoch": epoch }),
+        ))
     }
 
     fn history(&mut self, request: &Request) -> Result<Outcome, Reply> {

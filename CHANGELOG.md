@@ -3,6 +3,20 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [4.0.0] — 2026-12-30
+
+**Incompatible avec les 3.x** (protocole 4) : clients et relais à mettre à jour ensemble.
+
+### Ajouté
+- Groupes MLS : confidentialité persistante et renouvellement des clés.
+- Clé aléatoire par fichier.
+- Releases avec inventaires de composants et attestation signée.
+- Dossier d'audit (`docs/audit.md`).
+
+### Modifié
+- Les messages antérieurs à l'arrivée ne sont plus lisibles.
+- `aws-lc-rs` fixé en 1.19.0 (exigé par `mls-rs-crypto-awslc`).
+
 ## [3.3.0] — 2026-12-30
 
 Compatible avec la 3.x.

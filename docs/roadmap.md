@@ -9,7 +9,7 @@ Format : `Incompatible.Majeure.Mineure/correctif`.
 | 3.1.0 | relais ESP32-S3, rapport de bug, constructions multi-plateformes | livrée |
 | 3.2.0 | barre de progression, recherche locale, défilement | livrée |
 | 3.3.0 | notifications, fuzzing, chiffrement de `rooms.json` | livrée |
-| 4.0.0 | cliquet / MLS, binaires signés + SBOM, préparation d'un audit | nouveau protocole |
+| 4.0.0 | MLS, binaires signés + SBOM, dossier d'audit | livrée |
 
 L'audit externe doit être réalisé par un tiers : le projet ne peut qu'en
 préparer le dossier.

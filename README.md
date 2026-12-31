@@ -9,7 +9,8 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 
 ## Fonctionnalités
 
-- X25519 + ML-KEM-768, Ed25519 + ML-DSA-65, AES-256-GCM (`docs/crypto.md`).
+- Groupes **MLS** (confidentialité persistante), ML-KEM-768 + X25519,
+  Ed25519 + ML-DSA-65, AES-256-GCM (`docs/crypto.md`).
 - Clés protégées en mémoire par un noyau Rust.
 - Numéro éphémère par connexion, pseudos locaux, réactions, réponses, saisie en direct.
 - Salons publics ou protégés, fichiers chiffrés côté client, messages éphémères.
@@ -22,11 +23,11 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 Binaires et paquets : page Releases.
 
 ```bash
-sudo apt install ./anonymous_3.3.0_amd64.deb            # client
-sudo apt install ./anonymous-server_3.3.0_amd64.deb     # serveur
+sudo apt install ./anonymous_4.0.0_amd64.deb            # client
+sudo apt install ./anonymous-server_4.0.0_amd64.deb     # serveur
 sudo systemctl enable --now anonymous-server
 # Fedora
-sudo dnf install ./anonymous-3.3.0-1.x86_64.rpm
+sudo dnf install ./anonymous-4.0.0-1.x86_64.rpm
 # ou
 docker compose up -d
 ```
@@ -115,6 +116,15 @@ Exemples : `examples/`. Structure : `docs/architecture.md`. Sécurité :
 - `lock file version 4` ou erreur `cargo` : Rust trop ancien, installez 1.91.
 - « Serveur incompatible » : le serveur est encore en v1.
 - « administration désactivée » : définissez `[admin] password_hash`.
+
+## Vérifier un téléchargement
+
+Chaque version fournit `SHA256SUMS`, des inventaires `sbom-*.cdx.json` et une
+attestation signée :
+
+```bash
+gh attestation verify anonymous-linux-amd64.tar.gz --repo yo-le-zz/Anonymous
+```
 
 ## Publier une version
 

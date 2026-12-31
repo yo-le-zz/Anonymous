@@ -104,6 +104,12 @@ async def websocket_listener_async(my_generation: int):
                         if state.screen is not None:
                             ui.draw_chat(state.screen, ui._current_input_text())
 
+                    elif data.get("type") == "mls" and state.mls is not None:
+                        try:
+                            await asyncio.to_thread(state.mls.sync)
+                        except Exception:  # retenté au prochain message
+                            pass
+
                     elif data.get("type") == "typing_indicator":
                         with state.state_lock:
                             my_number = state.own_anonymous_number

@@ -156,7 +156,7 @@ class SignedClient:
 
 def make_envelope(text: str = "hello") -> dict:
     return {
-        "protocol_version": 3,
+        "protocol_version": 4,
         "type": "msg",
         "algorithm": "AES-256-GCM",
         "key_id": "abc.0",

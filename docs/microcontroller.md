@@ -28,6 +28,7 @@ Ne partagez pas une telle image : elle contient vos mots de passe.
 - Tout est en mémoire : un redémarrage efface messages et salons.
 - 64 messages, 8 salons, 16 sessions, 8 connexions, chiffré de 8000 caractères.
 - Pas de fichiers, d'administration ni d'indicateur de frappe.
+- Groupes MLS d'environ 15 membres au plus par salon ; au-delà, les entrées échouent.
 - **HTTP sans TLS** : le contenu reste chiffré de bout en bout, mais jetons et
   métadonnées sont visibles sur le réseau. Réseau local de confiance seulement,
   jamais exposé à Internet.

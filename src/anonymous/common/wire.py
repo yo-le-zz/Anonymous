@@ -1,4 +1,4 @@
-"""Format du protocole v3, partagé par le client et le serveur.
+"""Format du protocole v4, partagé par le client et le serveur.
 
 Tous les octets signés ou authentifiés sont préfixés par leur longueur :
 aucun champ ne peut « déborder » sur le suivant.
@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import re
 
-PROTOCOL_VERSION = 3
+PROTOCOL_VERSION = 4
 NONCE_SIZE = 12
 ALGORITHMS = ("AES-256-GCM", "ChaCha20-Poly1305")
 ROOM_PASSWORD_HEADER = "x-anonymous-room-password"
@@ -39,8 +39,8 @@ def encode_fields(*fields: str | int) -> bytes:
 def envelope_signing_bytes(
     room: str, version: int, type_: str, algorithm: str, key_id: str, nonce: str, ciphertext: str
 ) -> bytes:
-    return encode_fields("anonymous/v3/message", room, version, type_, algorithm, key_id, nonce, ciphertext)
+    return encode_fields("anonymous/v4/message", room, version, type_, algorithm, key_id, nonce, ciphertext)
 
 
 def admin_signing_bytes(session_id: str, nonce: str, timestamp: int, action: str, *params: str) -> bytes:
-    return encode_fields("anonymous/v3/admin", session_id, nonce, timestamp, action, *params)
+    return encode_fields("anonymous/v4/admin", session_id, nonce, timestamp, action, *params)

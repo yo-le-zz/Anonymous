@@ -1,4 +1,4 @@
-# Protocole cryptographique v3
+# Protocole cryptographique v4
 
 Toutes les primitives viennent d'AWS-LC (`aws-lc-rs`) et de la crate `argon2`,
 exposées par le noyau Rust `rust/`. Aucune primitive maison.
@@ -92,7 +92,24 @@ poste compromis reste hors modèle.
 `rooms.json` peut être chiffré (`anonymous --set-passphrase`) : Argon2id puis
 AES-256-GCM.
 
-## 10. Compatibilité
+## 10. Groupe MLS (protocole 4)
 
-Le protocole 3 ne lit ni ne parle les protocoles 1 et 2. Les invitations `anon2`
-restent valables.
+Chaque message passe par **MLS** (RFC 9420, `mls-rs`, suite ML-KEM-768 + X25519)
+puis par la clé du salon décrite plus haut.
+
+- Le premier présent fonde le groupe ; les suivants entrent par **commit externe**,
+  sans qu'un membre ait à agir. `GroupInfo` et commits sont chiffrés avec une clé
+  dérivée du secret du salon : qui ne l'a pas ne peut pas entrer.
+- Le relais accepte **un commit par époque** et oublie un groupe sans abonné.
+- Chaque membre renouvelle ses clés après 50 messages.
+- Conséquences : **on ne lit pas ce qui précède son arrivée**, ni après une
+  reconnexion. C'est la confidentialité persistante.
+- Fichiers : clé aléatoire par fichier, transportée dans le message MLS.
+- Rien n'est écrit sur disque : l'état du groupe meurt avec le processus.
+
+La limite décrite au §4 (pas de confidentialité persistante) est ainsi levée pour
+les messages et fichiers. Détails et réserves : `audit.md`.
+
+## 11. Compatibilité
+
+Le protocole 4 ne parle pas aux versions précédentes.

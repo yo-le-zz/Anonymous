@@ -16,6 +16,7 @@ use crate::relay::{Options, Outcome, Relay, Request};
 const MAX_CONNECTIONS: usize = 8;
 const MAX_HEADER: usize = 4096;
 const MAX_BODY: usize = 20 * 1024;
+const MAX_MLS_BODY: usize = 2 * crate::relay::MAX_MLS_BLOB + 1024;
 const DEADLINE: Duration = Duration::from_secs(15);
 
 struct Http {
@@ -78,7 +79,12 @@ fn process(relay: &mut Relay, input: &[u8]) -> Step {
     let length = headers
         .get("content-length")
         .map_or(Ok(0), |v| v.parse::<usize>());
-    let Ok(length @ 0..=MAX_BODY) = length else {
+    let limit = if head.path.is_some_and(|p| p.starts_with("/mls/")) {
+        MAX_MLS_BODY
+    } else {
+        MAX_BODY
+    };
+    let Some(length) = length.ok().filter(|l| *l <= limit) else {
         return Step::Answer(response(
             413,
             &json!({ "detail": "requête trop volumineuse." }),
@@ -103,9 +109,8 @@ fn process(relay: &mut Relay, input: &[u8]) -> Step {
     }
     match relay.handle(&request) {
         Outcome::Reply(status, body) => Step::Answer(response(status, &body)),
-        Outcome::Publish(message, room) => {
-            let event = json!({ "type": "message_created", "envelope": message }).to_string();
-            Step::Publish(response(200, &message), room, event)
+        Outcome::Publish(body, room, event) => {
+            Step::Publish(response(200, &body), room, event.to_string())
         }
     }
 }
@@ -170,6 +175,14 @@ pub fn run(listener: TcpListener, options: Options) -> io::Result<()> {
             }
         }
 
+        relay.subscribed = connections
+            .iter()
+            .filter_map(|c| match c {
+                Connection::Socket(_, room) => Some(room.clone()),
+                _ => None,
+            })
+            .collect();
+
         let mut events: Vec<(String, String)> = Vec::new();
         let mut index = 0;
         while index < connections.len() {
@@ -220,7 +233,7 @@ fn advance(
                         Err(_) => return None,
                     }
                     *busy = true;
-                    if http.input.len() > MAX_HEADER + MAX_BODY {
+                    if http.input.len() > MAX_HEADER + MAX_MLS_BODY {
                         return None;
                     }
                 }
@@ -306,7 +319,7 @@ mod fuzz {
                     2 => input.insert(at, next(&mut state) as u8),
                     _ => input.extend_from_within(at..),
                 }
-                input.truncate(MAX_HEADER + MAX_BODY);
+                input.truncate(MAX_HEADER + MAX_MLS_BODY);
             }
             let _ = process(&mut relay, &input);
         }

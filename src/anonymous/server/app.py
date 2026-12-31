@@ -17,7 +17,7 @@ from anonymous.server import database, moderation, state
 from anonymous.server.config import Config
 from anonymous.server.hardening import SecurityMiddleware
 from anonymous.server.retention import run_retention_loop
-from anonymous.server.routes import admin, files, messages, realtime, rooms, sessions, web
+from anonymous.server.routes import admin, files, messages, mls, realtime, rooms, sessions, web
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("anonymous.server")
@@ -123,5 +123,5 @@ async def invalid_request(request: Request, error: RequestValidationError):
     valeur (`Infinity`) impossible à réécrire en JSON."""
     detail = [{"loc": list(item["loc"]), "msg": item["msg"]} for item in error.errors()]
     return JSONResponse({"detail": detail}, status_code=422)
-for _router in (sessions, admin, rooms, messages, files, web, realtime):
+for _router in (sessions, admin, rooms, messages, mls, files, web, realtime):
     app.include_router(_router.router)

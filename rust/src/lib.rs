@@ -2,6 +2,7 @@
 //! Python ne manipule que des objets opaques.
 
 mod harden;
+mod mls;
 mod pq;
 mod secret;
 mod symmetric;
@@ -10,6 +11,7 @@ use pyo3::prelude::*;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<mls::MlsMember>()?;
     m.add_class::<symmetric::SecretKey>()?;
     m.add_class::<pq::KemKeyPair>()?;
     m.add_class::<pq::SigningKeyPair>()?;

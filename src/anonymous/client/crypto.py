@@ -282,3 +282,9 @@ def verify_sender(room: str, envelope: Envelope) -> str | None:
 def key_fingerprint(public: bytes) -> str:
     digest = hashlib.sha384(wire.encode_fields("anonymous/v3/signer", b64e(public))).hexdigest()[:32]
     return " ".join(digest[i : i + 4] for i in range(0, 32, 4))
+
+
+def file_keyring(secret: _core.SecretKey | None = None) -> EpochKeyring:
+    """Trousseau propre à un fichier. Sa clé ne dépend pas de celle du salon :
+    elle voyage dans le message MLS, qui lui assure la confidentialité persistante."""
+    return EpochKeyring(Room(b"anonymous-file..", secret or _core.SecretKey.generate()))

@@ -29,7 +29,7 @@ Tous les points ci-dessous sont corrigés et, sauf mention, couverts par les tes
 | Fichier partiel laissé après un échec | écriture atomique |
 
 ## Risques résiduels
-- Pas de confidentialité persistante. Les auteurs ne sont authentifiés que pour la durée d'une session.
+- MLS apporte la confidentialité persistante (`crypto.md` §10, réserves dans `audit.md`). Les auteurs ne sont authentifiés que pour la durée d'une session.
 - La durée de vie est appliquée par le serveur et l'affichage : un membre peut avoir copié le message. Les fichiers suivent la rétention globale.
 - Une réservation d'envoi inactive occupe le quota jusqu'à une heure.
 - `rooms.json` n'est chiffré au repos que si vous définissez une phrase secrète ; les envois en attente (nom du fichier) ne le sont pas.

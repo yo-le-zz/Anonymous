@@ -141,3 +141,11 @@ class AdminRoomTtlRequest(AdminRequest):
 
 class UploadCreateRequest(BaseModel):
     size: int = Field(gt=0)
+
+
+class MlsPublishRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=128)
+    generation: str = Field(min_length=32, max_length=32, pattern="^[0-9a-f]+$")
+    epoch: int = Field(ge=0, lt=2**62)
+    commit: str = Field(default="", max_length=400_000)
+    group_info: str = Field(min_length=1, max_length=400_000)

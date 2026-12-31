@@ -62,3 +62,6 @@ echange-*.txt
 firmware/**/target/
 firmware/esp32s3/.embuild/
 .hypothesis/
+
+# Inventaires générés
+*.cdx.json

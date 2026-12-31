@@ -1,6 +1,6 @@
 [package]
 name = "anonymous-core"
-version = "3.3.0"
+version = "4.0.0"
 edition = "2021"
 authors = ["yolezz"]
 description = "Noyau cryptographique post-quantique d'Anonymous"
@@ -12,7 +12,9 @@ crate-type = ["cdylib"]
 
 [dependencies]
 argon2 = "0.6"
-aws-lc-rs = "1.20"
+mls-rs = "0.58"
+mls-rs-crypto-awslc = { version = "0.28", features = ["post-quantum"] }
+aws-lc-rs = "=1.19.0" # imposé par mls-rs-crypto-awslc
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 zeroize = "1.9"
 
