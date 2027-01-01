@@ -3,6 +3,12 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [4.1.1] — 2027-01-01
+
+### Corrigé
+- Docker armv7 (et riscv64) : liaisons AWS-LC générées à la compilation ; `bindgen` figé en 0.73.1.
+- FreeBSD : même correctif, script plus détaillé (non vérifié).
+
 ## [4.1.0] — 2027-01-01
 
 Compatible avec la 4.0.

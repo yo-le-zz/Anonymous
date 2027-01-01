@@ -1,6 +1,6 @@
 [package]
 name = "anonymous-core"
-version = "4.1.0"
+version = "4.1.1"
 edition = "2021"
 authors = ["yolezz"]
 description = "Noyau cryptographique post-quantique d'Anonymous"
@@ -17,6 +17,11 @@ mls-rs-crypto-awslc = { version = "0.28", features = ["post-quantum"] }
 aws-lc-rs = "=1.19.0" # imposé par mls-rs-crypto-awslc
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
 zeroize = "1.9"
+
+# aws-lc-sys ne fournit pas de liaisons toutes faites pour ces cibles : elles
+# sont générées à la compilation (libclang requis).
+[target.'cfg(any(target_arch = "arm", target_arch = "riscv64", target_os = "freebsd"))'.dependencies]
+aws-lc-rs = { version = "=1.19.0", features = ["bindgen"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "anonymous"
-version = "4.1.0"
+version = "4.1.1"
 description = "Chat de groupe chiffré de bout en bout, post-quantique, sans compte"
 readme = "README.md"
 authors = [{ name = "yolezz" }]
