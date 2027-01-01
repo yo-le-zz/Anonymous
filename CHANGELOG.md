@@ -3,6 +3,11 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [4.1.2] — 2027-01-01
+
+### Corrigé
+- FreeBSD : le paquet `py311-pip` n'existe plus ; la version de Python est détectée.
+
 ## [4.1.1] — 2027-01-01
 
 ### Corrigé

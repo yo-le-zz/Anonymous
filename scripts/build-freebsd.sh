@@ -1,6 +1,7 @@
 #!/bin/sh
 # FreeBSD : construit et teste la roue Python (noyau Rust compris) dans dist/.
-# Paquets requis : rust cmake llvm python311 py311-pip py311-sqlite3 libffi pkgconf
+# Paquets requis : rust cmake llvm python3 libffi pkgconf, plus pip et sqlite3
+# pour la version de Python par défaut (voir release.yml).
 set -eux
 cd "$(dirname "$0")/.."
 
@@ -11,7 +12,8 @@ LIBCLANG_PATH="$(dirname "$libclang")"
 export LIBCLANG_PATH
 
 rustc --version
-python3.11 -m venv /tmp/venv
+python3 --version
+python3 -m venv /tmp/venv
 . /tmp/venv/bin/activate
 
 pip install maturin

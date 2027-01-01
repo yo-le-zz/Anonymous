@@ -105,7 +105,10 @@ jobs:
           usesh: true
           mem: 6144
           prepare: |
-            pkg install -y rust cmake llvm python311 py311-pip py311-sqlite3 libffi pkgconf
+            pkg install -y rust cmake llvm python3 libffi pkgconf
+            # Les paquets Python portent la version par défaut du moment (py312-...).
+            flavor="py$(python3 -c 'import sys; print(f"{sys.version_info[0]}{sys.version_info[1]}")')"
+            pkg install -y "$flavor-pip" "$flavor-sqlite3"
           run: sh ./scripts/build-freebsd.sh
       - uses: actions/upload-artifact@v4
         with:

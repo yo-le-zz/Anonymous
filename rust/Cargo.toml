@@ -1,6 +1,6 @@
 [package]
 name = "anonymous-core"
-version = "4.1.1"
+version = "4.1.2"
 edition = "2021"
 authors = ["yolezz"]
 description = "Noyau cryptographique post-quantique d'Anonymous"
