@@ -3,6 +3,17 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [4.1.0] — 2027-01-01
+
+Compatible avec la 4.0.
+
+### Ajouté
+- Firmware pour ESP32-S3 à PSRAM quadruple et ESP32 WROVER.
+- Docker armv7 et riscv64, construction FreeBSD (expérimentaux).
+
+### Modifié
+- Images Docker basées sur Debian trixie.
+
 ## [4.0.0] — 2026-12-30
 
 **Incompatible avec les 3.x** (protocole 4) : clients et relais à mettre à jour ensemble.

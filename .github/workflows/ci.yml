@@ -73,7 +73,7 @@ jobs:
       - uses: esp-rs/xtensa-toolchain@v1.7
         with:
           default: false
-          buildtargets: esp32s3
+          buildtargets: esp32,esp32s3
           ldproxy: true
       - uses: actions/cache@v4
         with:
@@ -85,8 +85,9 @@ jobs:
         run: |
           curl -sSfL -o espflash.zip https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip
           unzip -o espflash.zip -d "$HOME/.cargo/bin" && chmod +x "$HOME/.cargo/bin/espflash"
-      - run: ./scripts/build-firmware.sh
+      - run: |
+          for board in s3-octal s3-quad esp32; do ./scripts/build-firmware.sh "$board"; done
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-build
-          path: dist/anonymous-esp32s3.bin
+          path: dist/anonymous-*.bin

@@ -21,17 +21,18 @@ jobs:
       - uses: esp-rs/xtensa-toolchain@v1.7
         with:
           default: false
-          buildtargets: esp32s3
+          buildtargets: esp32,esp32s3
           ldproxy: true
       - name: espflash
         run: |
           curl -sSfL -o espflash.zip https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip
           unzip -o espflash.zip -d "$HOME/.cargo/bin" && chmod +x "$HOME/.cargo/bin/espflash"
-      - run: ./scripts/build-firmware.sh
+      - run: |
+          for board in s3-octal s3-quad esp32; do ./scripts/build-firmware.sh "$board"; done
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-build
-          path: dist/anonymous-esp32s3.bin
+          path: dist/anonymous-*.bin
 
   build-linux:
     needs: validate
@@ -60,6 +61,53 @@ jobs:
         with:
           name: linux-${{ matrix.arch }}-build
           path: artifacts/*
+
+  # Architectures et systèmes « au mieux » : leur échec ne bloque pas la version.
+  docker-extra:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm/v7, riscv64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: |
+          echo "name=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "suffix=$(echo '${{ matrix.arch }}' | tr -d '/')" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+          tags: ghcr.io/${{ steps.image.outputs.name }}/anonymous-server:${{ github.ref_name }}-${{ steps.image.outputs.suffix }}
+
+  build-freebsd:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          run: ./scripts/build-freebsd.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freebsd-build
+          path: dist/*.whl
 
   build-macos:
     needs: validate
@@ -143,7 +191,7 @@ jobs:
 
   release:
     # macOS, arm64, Docker et le firmware n'empêchent pas de publier le reste.
-    needs: [validate, firmware, build-linux, build-macos, build-windows, docker]
+    needs: [validate, firmware, build-freebsd, build-linux, build-macos, build-windows, docker]
     runs-on: ubuntu-latest
     if: >-
       !cancelled() && startsWith(github.ref, 'refs/tags/')

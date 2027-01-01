@@ -2,16 +2,12 @@
 
 ## Cartes
 
-| Carte | État |
-|---|---|
-| ESP32-S3 avec 8 Mo de PSRAM **octale** (WROOM-1 N8R8, N16R8), 8 Mo de flash au moins | compile, image produite ; **pas encore testé sur une carte réelle** |
-| ESP32-S3 sans PSRAM ou à PSRAM quadruple | non pris en charge |
-| ESP32-C3, Raspberry Pi Pico 2 W | non : la vérification ML-DSA demande plus de 128 Kio de pile |
-| ESP32-P4, Teensy 4.1, STM32H7 | à étudier |
+Voir `platforms.md`. Construire : `./scripts/build-firmware.sh s3-octal|s3-quad|esp32`.
+La PSRAM est obligatoire : la pile du serveur dépasse 128 Kio.
 
 ## Installer
 
-Depuis les Releases : `espflash write-bin 0x0 anonymous-esp32s3.bin`, puis
+Depuis les Releases : `espflash write-bin 0x0 anonymous-s3-octal.bin`, puis
 `espflash monitor`. La carte affiche le réseau Wi-Fi qu'elle crée, son mot de
 passe, son adresse et le jeton de diagnostic. Connectez-vous à ce réseau puis,
 dans le client, `/connect http://<adresse>:8000`.

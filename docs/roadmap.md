@@ -17,3 +17,5 @@ préparer le dossier.
 ## Plus tard
 
 Autres cartes (voir `microcontroller.md`), Linux armv7 et riscv64, FreeBSD.
+
+4.1.0 (livrée) : autres ESP32, armv7, riscv64, FreeBSD. Reste l’audit externe.
