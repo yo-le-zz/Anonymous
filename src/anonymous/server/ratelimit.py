@@ -31,9 +31,15 @@ class SlidingWindowLimiter:
         self.window_seconds = window_seconds
         self._events: dict[str, deque] = {}
         self._lock = threading.Lock()
+        self._next_sweep = time.monotonic() + window_seconds * 4
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
+
+        # Purge faite ici : aucun limiteur ne peut être oublié.
+        if now >= self._next_sweep:
+            self._next_sweep = now + self.window_seconds * 4
+            self.sweep()
 
         with self._lock:
             bucket = self._events.setdefault(key, deque())

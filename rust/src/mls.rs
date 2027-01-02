@@ -156,6 +156,12 @@ impl MlsMember {
         )
     }
 
+    /// Époque d'un message chiffré, sans le déchiffrer.
+    #[staticmethod]
+    fn message_epoch(message: &[u8]) -> Option<u64> {
+        MlsMessage::mls_decode(&mut &*message).ok()?.epoch()
+    }
+
     #[getter]
     fn epoch(&mut self) -> PyResult<u64> {
         Ok(self.group()?.current_epoch())

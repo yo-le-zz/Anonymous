@@ -3,6 +3,24 @@
 Toutes les modifications notables de ce projet sont documentées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [4.1.3] — 2027-01-02
+
+Version de stabilisation avant une pause (voir `STATUS.md`).
+
+### Corrigé
+- Une commande en échec (serveur coupé) fermait le client.
+- `/disconnect` gardait en mémoire les clés de groupe et les textes déchiffrés.
+- `/connect`, `/room password` et `/admin` tronquaient les mots de passe au premier espace.
+- Serveur : compteurs de débit jamais purgés ; groupes MLS sans limite de débit ni de mémoire.
+- Une requête inutile par ancien message illisible à l'arrivée dans un salon.
+- Aide et messages citant des commandes disparues.
+
+### Ajouté
+- `STATUS.md`, tests de régression et parcours complet des commandes.
+
+### Supprimé
+- `docs/roadmap.md` : tout ce qui y figurait est livré.
+
 ## [4.1.2] — 2027-01-01
 
 ### Corrigé

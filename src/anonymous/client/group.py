@@ -181,7 +181,11 @@ class Channel:
                     self.remember(key, data)
                     return data
                 except ValueError:
-                    if attempt:
+                    epoch = _core.MlsMember.message_epoch(blob)
+                    # Inutile d'interroger le serveur pour un message d'une
+                    # époque déjà connue : il restera illisible.
+                    known = self.member is not None and (epoch is None or epoch <= self.member.epoch)
+                    if attempt or known:
                         break
                     try:
                         self.sync()

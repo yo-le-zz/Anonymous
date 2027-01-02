@@ -84,3 +84,19 @@ def test_wrong_password_cannot_join(relay):
     intruder = group.Channel(relay, "salon", crypto.Room.simple("salon", "mauvaise"))
     with pytest.raises(group.GroupError):
         intruder.sync()
+
+
+def test_old_messages_do_not_trigger_a_request_each(relay, monkeypatch):
+    room = crypto.Room.simple("salon", "une phrase secrète")
+    alice = group.Channel(relay, "salon", room)
+    old = [alice.encrypt(b"ancien") for _ in range(5)]
+    late = group.Channel(relay, "salon", room)
+    late.sync()
+
+    fetches = []
+    monkeypatch.setattr(late, "sync", lambda: fetches.append(1))
+    for index, blob in enumerate(old):
+        with pytest.raises(crypto.DecryptionError):
+            late.decrypt(f"old{index}", blob)
+    assert fetches == []
+

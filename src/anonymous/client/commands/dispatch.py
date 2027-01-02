@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import requests
+
 from anonymous.client import state, ui
 from anonymous.client.commands import admin, chat, connection, files, rooms
 
@@ -10,6 +12,20 @@ from anonymous.client.commands import admin, chat, connection, files, rooms
 # ============================================================
 
 def handle_command(command: str) -> bool:
+    """`True` si le programme doit se fermer. Aucune erreur d'une commande
+    (serveur coupé, refus, fichier illisible) ne doit fermer le client."""
+    try:
+        return _dispatch(command)
+    except requests.RequestException as error:
+        response = getattr(error, "response", None)
+        detail = response.text[:200] if response is not None else "serveur injoignable."
+        ui.show_system_message(f"Échec : {detail}")
+    except Exception as error:
+        ui.show_system_message(f"Échec de la commande : {error}")
+    return False
+
+
+def _dispatch(command: str) -> bool:
     parts = command.split(" ")
     cmd = parts[0].lower()
     args = parts[1:]
@@ -19,8 +35,8 @@ def handle_command(command: str) -> bool:
         ui.show_system_message("/disconnect               se déconnecter")
         ui.show_system_message("/server                   afficher l'état de connexion")
         ui.show_system_message("/join salon [mot_de_passe]  rejoindre/créer un salon simple")
-        ui.show_system_message("/room new|join|use|list|password    salons avancés (E2EE garantie)")
-        ui.show_system_message("/room invite|import                  inviter par QR code")
+        ui.show_system_message("/room use|leave|list|password         gérer les salons")
+        ui.show_system_message("/room invite|import                   inviter par QR code")
         ui.show_system_message("/room exchange start|respond|finish   échange post-quantique")
         ui.show_system_message("/upload chemin            envoyer un fichier chiffré")
         ui.show_system_message("/download [id]            télécharger un fichier (dernier par défaut)")

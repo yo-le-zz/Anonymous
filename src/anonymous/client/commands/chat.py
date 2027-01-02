@@ -22,7 +22,7 @@ def send_text_message(text: str) -> None:
         return
 
     if active_keyring is None:
-        ui.show_system_message("Aucun salon actif. /room new ou /room join.")
+        ui.show_system_message("Aucun salon actif. /join <salon> [mot_de_passe].")
         return
 
     response = session.send_payload(base_url, TextPayload(body=text).encode())

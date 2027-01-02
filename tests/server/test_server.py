@@ -1307,3 +1307,17 @@ def test_invalid_input_is_refused_without_echo(body):
         response = client.post("/auth/login", content=body, headers={"content-type": "application/json"})
         assert response.status_code in (400, 404, 422)
         assert "mot-de-passe" not in response.text
+
+
+def test_group_publications_are_rate_limited():
+    from anonymous.server.routes import mls
+
+    with TestClient(app) as client:
+        sender = SignedClient(client)
+        mls.publish_limiter._events.clear()
+        mls.groups.clear()
+        body = {"session_id": sender.session_id, "generation": "a" * 32, "epoch": 5, "group_info": "x"}
+        codes = [client.post("/mls/debit", json=body).status_code for _ in range(mls.publish_limiter.max_events + 1)]
+        assert set(codes[:-1]) == {409} and codes[-1] == 429
+        mls.publish_limiter._events.clear()
+

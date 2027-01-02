@@ -49,7 +49,7 @@ def handle_connect(args: list[str]) -> None:
             return
 
         if info.status_code == 401 or (info.ok and info.json().get("auth_required")):
-            password = args[1] if len(args) > 1 else None
+            password = " ".join(args[1:]) or None
 
             if password is None:
                 ui.show_system_message(
@@ -98,5 +98,6 @@ def handle_disconnect() -> None:
         state.session_id = None
         state.own_anonymous_number = None
         state.is_admin = False
+        state.mls = None  # clés de groupe et textes déchiffrés oubliés
 
     ui.show_system_message("Déconnecté.")

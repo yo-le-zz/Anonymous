@@ -61,7 +61,7 @@ def handle_admin(args: list[str]) -> None:
     sub = args[0].lower()
 
     if sub == "claim":
-        password = args[1] if len(args) > 1 else None
+        password = " ".join(args[1:]) or None
         try:
             _admin_request(base_url, "admin/claim", {"password": password}, "claim")
             state.is_admin = True
@@ -92,7 +92,7 @@ def handle_admin(args: list[str]) -> None:
             return
 
         room_name = args[1]
-        password = args[2] if len(args) > 2 else None
+        password = " ".join(args[2:]) or None
         token = room_access_token(room_name, password) if password else None
 
         try:

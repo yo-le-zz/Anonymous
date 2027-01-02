@@ -1,5 +1,7 @@
 # Anonymous
 
+> **Développement en pause**, projet non abandonné : voir `STATUS.md`.
+
 Chat de groupe **chiffré de bout en bout**, **post-quantique**, sans compte ni
 serveur central. Chacun héberge son serveur ; il relaie des messages qu'il ne
 peut pas lire (salons avec mot de passe robuste ou clé échangée).
@@ -23,11 +25,11 @@ peut pas lire (salons avec mot de passe robuste ou clé échangée).
 Binaires et paquets : page Releases.
 
 ```bash
-sudo apt install ./anonymous_4.1.2_amd64.deb            # client
-sudo apt install ./anonymous-server_4.1.2_amd64.deb     # serveur
+sudo apt install ./anonymous_4.1.3_amd64.deb            # client
+sudo apt install ./anonymous-server_4.1.3_amd64.deb     # serveur
 sudo systemctl enable --now anonymous-server
 # Fedora
-sudo dnf install ./anonymous-4.1.2-1.x86_64.rpm
+sudo dnf install ./anonymous-4.1.3-1.x86_64.rpm
 # ou
 docker compose up -d
 ```
@@ -73,7 +75,7 @@ trafic passe par `127.0.0.1:9050`. Pour tout faire passer par Tor, mettez
 
 ## Versions
 
-`Incompatible.Majeure.Mineure/correctif`. Suite prévue : `docs/roadmap.md`.
+`Incompatible.Majeure.Mineure/correctif`.
 
 Toutes les plateformes : `docs/platforms.md`.
 

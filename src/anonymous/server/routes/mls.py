@@ -14,12 +14,15 @@ from fastapi import APIRouter, HTTPException, Request
 
 from anonymous.server import access, state
 from anonymous.server.protocol import MlsPublishRequest
+from anonymous.server.ratelimit import SlidingWindowLimiter
 from anonymous.server.routes.realtime import broadcast
 
 router = APIRouter()
 KEPT_COMMITS = 64
 IDLE_SECONDS = 30
 MAX_GROUPS = 1000
+MAX_TOTAL_BYTES = 128 * 1024 * 1024
+publish_limiter = SlidingWindowLimiter(max_events=120, window_seconds=60)
 
 
 @dataclasses.dataclass
@@ -42,6 +45,10 @@ def _live(room: str) -> Group | None:
         del groups[room]
         return None
     return group
+
+
+def _stored_bytes() -> int:
+    return sum(len(g.group_info) + sum(len(c["data"]) for c in g.commits) for g in groups.values())
 
 
 def _authorize(room: str, request: Request) -> str:
@@ -68,7 +75,15 @@ async def publish(room: str, data: MlsPublishRequest, request: Request):
     if state.session_registry.get(data.session_id) is None:
         raise HTTPException(status_code=401, detail="session inconnue ou expirée.")
 
+    if not publish_limiter.allow(access._client_ip(request)):
+        raise HTTPException(status_code=429, detail="trop de changements de groupe, patientez.")
+
     # Aucun « await » entre le contrôle et l'écriture.
+    if _stored_bytes() + len(data.commit) + len(data.group_info) > MAX_TOTAL_BYTES:
+        for room_name in list(groups):  # libère les groupes abandonnés
+            _live(room_name)
+        if _stored_bytes() + len(data.commit) + len(data.group_info) > MAX_TOTAL_BYTES:
+            raise HTTPException(status_code=503, detail="mémoire réservée aux groupes épuisée.")
     group = _live(name)
     if data.epoch == 0 and not data.commit and group is None:
         if len(groups) >= MAX_GROUPS:

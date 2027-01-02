@@ -22,13 +22,10 @@ from anonymous.client.crypto import (
 # ============================================================
 
 def handle_join(args: list[str]) -> None:
-    """Rejoint/crée un salon "simple" par nom (+ mot de passe optionnel
-    du salon), SANS partage d'invitation hors bande — voir
-    crypto.Room.simple() pour la limite de confidentialité que cela
-    implique (le serveur peut recalculer le même secret, contrairement
-    à /room new). Pratique pour un salon de groupe classique ; utilisez
-    /room new si vous avez besoin d'une confidentialité garantie même
-    contre le serveur."""
+    """Rejoint ou crée un salon par son nom et son mot de passe.
+
+    La clé vient de `Room.simple` (Argon2id). Sans mot de passe, quiconque
+    connaît le nom peut entrer ; `/room exchange` donne une clé aléatoire."""
 
     if not args:
         ui.show_system_message("Utilisation : /join <salon> [mot_de_passe]")
@@ -118,7 +115,7 @@ def parse_duration(text: str) -> int | None:
 def handle_room(args: list[str]) -> None:
     if not args:
         ui.show_system_message(
-            "Utilisation : /room new|join|use|leave|list|password|exchange [...]"
+            "Utilisation : /room use|leave|list|password|invite|import|exchange|ttl"
         )
         return
 
@@ -175,12 +172,12 @@ def handle_room(args: list[str]) -> None:
             return
 
         name = args[1]
-        password = args[2] if len(args) > 2 else None
+        password = " ".join(args[2:]) or None
         rooms = state.store.load_rooms()
 
         if name not in rooms:
             ui.show_system_message(
-                f"Salon local inconnu : {name}. Utilisez /room new ou /room join d'abord."
+                f"Salon local inconnu : {name}. Utilisez /join d'abord."
             )
             return
 
@@ -235,7 +232,7 @@ def handle_room(args: list[str]) -> None:
                     f" {lock} {room_info['name']} — {room_info['message_count']} message(s)"
                 )
             ui.show_system_message(
-                "Pour rejoindre : /room join <nom> [mot_de_passe], ou /room use <nom> "
+                "Pour rejoindre : /join <nom> [mot_de_passe], ou /room use <nom> "
                 "si vous avez déjà le secret localement."
             )
         except requests.RequestException as error:
